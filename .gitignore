@@ -1,0 +1,36 @@
+# Entornos / dependencias
+node_modules/
+.next/
+dist/
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Datos y respaldos locales
+/capas/
+/respaldos/
+
+# Archivos internos/sensibles del proyecto
+CREDENCIALES*.md
+FICHA_PROYECTO.md
+GUIA_GEOPORTAL*.md
+tmp_*.html
+
+# Archivos temporales
+*.log
+Thumbs.db
+.DS_Store
+
+# Shapefiles / datos pesados (mantener local o en /capas)
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.qgz
+*.sbn
+*.sbx
+*.xml
+*.geojson
+*.gpkg

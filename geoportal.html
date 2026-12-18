@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geoportal - conexiones domiciliarias</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #layout { height: 100%; display: flex; flex-direction: column; }
+    header { padding: 10px 14px; background: #12324f; color: #fff; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    header h1 { font-size: 17px; margin: 0 12px 0 0; }
+    header button { font-size: 13px; padding: 4px 9px; cursor: pointer; }
+    #status { padding: 6px 14px; background: #eef4f8; color: #274b63; font-size: 12px; min-height: 16px; }
+    #status.error { color: #a11; background: #fdecec; }
+    #main { flex: 1; display: flex; min-height: 0; }
+    #map { flex: 1; }
+    #legend { width: 250px; padding: 12px; overflow: auto; background: #fff; border-left: 1px solid #ddd; font-size: 12px; }
+    #legend h2 { font-size: 14px; margin: 0 0 8px; }
+    #legend h3 { font-size: 12px; margin: 12px 0 4px; }
+    .swatch { display: inline-block; width: 16px; height: 12px; margin-right: 6px; vertical-align: -2px; border: 1px solid #555; }
+    .item { margin: 3px 0; }
+    .note { color: #666; line-height: 1.4; }
+    .leaflet-container { font-size: 12px; }
+    @media (max-width: 800px) { #legend { display: none; } }
+  </style>
+</head>
+<body>
+<div id="layout">
+  <header>
+    <h1>Geoportal - conexiones domiciliarias</h1>
+    <button id="zoomLima">Zoom a las capas</button>
+  </header>
+  <div id="status">Iniciando...</div>
+  <div id="main">
+    <div id="map"></div>
+    <aside id="legend">
+      <h2>Simbología</h2>
+      <h3>Conexiones domiciliarias (rehabilitación / mejora)</h3>
+      <div class="item"><span class="swatch" style="background:#2b8cbe"></span>Agua potable (AP)</div>
+      <div class="item"><span class="swatch" style="background:#31a354"></span>Alcantarillado (ALC) - a rehabilitar</div>
+      <div class="item"><span class="swatch" style="background:#fdae6b"></span>Alcantarillado (ALC) - mejorado / a mejorar</div>
+      <h3>Estructuras (según ficha)</h3>
+      <div class="item"><span class="swatch" style="background:#d73027"></span>Severo</div>
+      <div class="item"><span class="swatch" style="background:#fdae61"></span>Moderada</div>
+      <div class="item"><span class="swatch" style="background:#fee08b"></span>Despreciable</div>
+      <div class="item"><span class="swatch" style="background:#91bfdb"></span>Sin clasificación</div>
+      <h3>Habilitaciones (por distrito)</h3>
+      <div class="item"><span class="swatch" style="background:#7b3294"></span>Villa María del Triunfo</div>
+      <div class="item"><span class="swatch" style="background:#c2a5cf"></span>Pachacamac</div>
+      <div class="item"><span class="swatch" style="background:#a6dba0"></span>Lurín</div>
+      <p class="note">Base satelital: Esri World Imagery. Las capas se consultan en tiempo real a Supabase mediante REST/RPC; no se descargan shapefiles ni GeoJSON al equipo.</p>
+    </aside>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const SUPABASE_URL = 'https://lshyffpgnepbzaujxhjr.supabase.co';
+  const PUBLISHABLE_KEY = 'sb_publishable_limdWru6IEGC8dEwYOP2MQ_K2rshj7u';
+  const RPC_URL = SUPABASE_URL + '/rest/v1/rpc/geoportal_layer';
+
+  const map = L.map('map').setView([-12.25, -76.90], 12);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Imágenes &copy; Esri, Maxar, Earthstar Geographics, USDA, USGS'
+  }).addTo(map);
+
+  const statusEl = document.getElementById('status');
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg;
+    statusEl.className = isError ? 'error' : '';
+  }
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmt(v) {
+    if (v == null || v === '' || v === '-') return null;
+    if (typeof v === 'number') return Number(v.toLocaleString('es-PE', { maximumFractionDigits: 2 }));
+    return String(v);
+  }
+  function popup(fields) {
+    return function (feature, layer) {
+      const p = feature.properties || {};
+      let html = '<table>';
+      for (const [label, key] of fields) {
+        const v = fmt(p[key]);
+        if (v !== null) html += '<tr><th style="text-align:left;padding-right:8px">' + esc(label) +
+          '</th><td>' + esc(String(v).slice(0, 160)) + '</td></tr>';
+      }
+      layer.bindPopup(html + '</table>', { maxWidth: 320 });
+    };
+  }
+
+  const defs = [
+    {
+      key: 'cnx_ap', label: 'AP - rehabilitación/mejora',
+      style: () => ({ color: '#08306b', weight: 1, fillColor: '#2b8cbe', fillOpacity: 0.55 }),
+      popup: popup([['Gid', 'gid'], ['Mz', 'mz'], ['Lt', 'lt'], ['Asentamiento', 'nombre_ah'],
+        ['Distrito', 'distrito'], ['AP', 'ap_1'], ['ALC (reg. AP)', 'alc_1'],
+        ['AP 2012-13', 'ap_12_13'], ['ALC 2012-13', 'alc_12'], ['Tipo', 'tipo_cnx'],
+        ['Ejecutado', 'ejecutado'], ['Apto', 'apto'], ['Habitado', 'habitado']])
+    },
+    {
+      key: 'cnx_alc', label: 'ALC - rehabilitación/mejora',
+      style: (f) => {
+        const p = f.properties || {};
+        const mejora = p.obs === 'MEJORADO' || p.alc_12 === 'A MEJORAR';
+        return mejora
+          ? { color: '#e6550d', weight: 1, fillColor: '#fdae6b', fillOpacity: 0.6 }
+          : { color: '#006d2c', weight: 1, fillColor: '#31a354', fillOpacity: 0.55 };
+      },
+      popup: popup([['Gid', 'gid'], ['Mz', 'mz'], ['Lt', 'lt'], ['Asentamiento', 'nombre_ah'],
+        ['Distrito', 'distrito'], ['ALC 2012-13', 'alc_12'], ['Obs', 'obs'], ['Obs 1', 'obs_1'],
+        ['Tipo', 'tipo_cnx'], ['Ejecutado', 'ejecutado'], ['Apto', 'apto'], ['Habitado', 'habitado']])
+    },
+    {
+      key: 'estructuras', label: 'Estructuras',
+      style: (f) => {
+        const k = (f.properties.kml_folder || '').toLowerCase();
+        let c = '#91bfdb';
+        if (k === 'severo') c = '#d73027';
+        else if (k === 'moderada') c = '#fdae61';
+        else if (k === 'despreciable') c = '#fee08b';
+        return { color: '#333', weight: 1, fillColor: c, fillOpacity: 0.85 };
+      },
+      popup: popup([['Nombre', 'nombre'], ['Descripción', 'name'], ['Clasificación', 'kml_folder'],
+        ['Semáforo', 'semaforo'], ['Tipo de trabajo', 'tipo_trab'], ['Área (m²)', 'area'],
+        ['NC (m)', 'nc_m'], ['Calicata', 'calicata']])
+    },
+    {
+      key: 'habilitaciones', label: 'Habilitaciones',
+      style: (f) => {
+        const d = (f.properties.distrito || '').toUpperCase();
+        let c = '#999999';
+        if (d.includes('VILLA MARIA')) c = '#7b3294';
+        else if (d.includes('PACHACAMAC')) c = '#c2a5cf';
+        else if (d.includes('LURIN')) c = '#a6dba0';
+        return { color: '#4a4a4a', weight: 1, fillColor: c, fillOpacity: 0.45 };
+      },
+      popup: popup([['Nombre', 'name'], ['Código', 'cod_hab'], ['Distrito', 'distrito'],
+        ['Lotes', 'tot_lt'], ['Viviendas', 'num_vis'], ['Avance (%)', 'avance'],
+        ['Área (m²)', 'area_m2'], ['Conexiones', 'con_cnx']])
+    }
+  ];
+
+  const layers = {};
+  const state = {};
+  const overlays = {};
+  defs.forEach(d => {
+    layers[d.key] = L.geoJSON(null, { style: d.style, onEachFeature: d.popup });
+    overlays[d.label] = layers[d.key];
+    state[d.key] = { loaded: false, loading: false };
+  });
+  L.control.layers(null, overlays, { collapsed: false }).addTo(map);
+
+  async function fetchGeoJSON(key) {
+    const res = await fetch(RPC_URL, {
+      method: 'POST',
+      headers: {
+        'apikey': PUBLISHABLE_KEY,
+        'Authorization': 'Bearer ' + PUBLISHABLE_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ p_layer: key })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' - ' + (await res.text()).slice(0, 160));
+    return res.json();
+  }
+
+  async function ensureLoaded(key) {
+    const s = state[key];
+    if (s.loaded || s.loading) return;
+    s.loading = true;
+    setStatus('Cargando capa ' + key + ' desde Supabase...');
+    try {
+      const data = await fetchGeoJSON(key);
+      layers[key].addData(data);
+      s.loaded = true;
+      setStatus('Capas cargadas: ' + defs.filter(d => state[d.key].loaded)
+        .map(d => d.key + ' (' + layers[d.key].getLayers().length + ')').join(' | '));
+    } catch (err) {
+      setStatus('Error al cargar ' + key + ': ' + err.message, true);
+    } finally {
+      s.loading = false;
+    }
+  }
+
+  function fit(key) {
+    const b = layers[key].getBounds();
+    if (b.isValid()) map.fitBounds(b, { padding: [25, 25], maxZoom: 15 });
+  }
+
+  map.on('overlayadd', (e) => {
+    const d = defs.find(x => layers[x.key] === e.layer);
+    if (d) ensureLoaded(d.key).then(() => fit(d.key));
+  });
+
+  document.getElementById('zoomLima').addEventListener('click', () => {
+    const visibles = defs.filter(d => map.hasLayer(layers[d.key])).map(d => layers[d.key]);
+    const grupo = L.featureGroup(visibles.length ? visibles : [layers.cnx_ap, layers.cnx_alc]);
+    if (grupo.getBounds().isValid()) map.fitBounds(grupo.getBounds(), { padding: [25, 25], maxZoom: 15 });
+  });
+
+  // Capas visibles al iniciar: conexiones de agua y alcantarillado (Lima)
+  layers.cnx_ap.addTo(map);
+  layers.cnx_alc.addTo(map);
+  Promise.all([ensureLoaded('cnx_ap'), ensureLoaded('cnx_alc')]).then(() => {
+    const g = L.featureGroup([layers.cnx_ap, layers.cnx_alc]);
+    if (g.getBounds().isValid()) map.fitBounds(g.getBounds(), { padding: [25, 25], maxZoom: 15 });
+  });
+</script>
+</body>
+</html>
