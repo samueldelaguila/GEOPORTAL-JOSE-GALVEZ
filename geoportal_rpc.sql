@@ -24,12 +24,23 @@ begin
     -- Criterio alineado con public.geoportal_usuarios (dashboard):
     --   AP/ALC se clasifican por ap_1 / alc_12 en REHABILITADO o PROYECTADO.
     when 'cnx_ap' then
+      with hab as (
+        select
+          round(h."cod_hab"::numeric)::int as cod_hab,
+          h."name",
+          translate(upper(btrim(regexp_replace(coalesce(h."driven01", ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') as n_d1,
+          translate(upper(btrim(regexp_replace(coalesce(h."driven02", ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') as n_d2,
+          translate(upper(btrim(regexp_replace(coalesce(regexp_replace(h."name", '^[0-9]+[.) -]*', ''), ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') as n_name
+        from public."Habilitaciones" h
+      )
       select coalesce(jsonb_agg(
         jsonb_build_object(
           'type', 'Feature',
           'geometry', extensions.st_asgeojson(extensions.st_force2d(g."geom"))::jsonb,
           'properties', jsonb_build_object(
             'gid', g."gid",
+            'cod_hab', coalesce(hc.cod_hab, hn.cod_hab, hs.cod_hab, nullif(round(coalesce(g."cod_hab", 0)::numeric)::int, 0), 0),
+            'nombre_hab', coalesce(nullif(btrim(g."nombre_hab"), ''), hc."name", hn."name", hs."name", nullif(btrim(g."nombre_ah"), '')),
             'mz', g."mz",
             'lt', g."lt",
             'nombre_ah', g."nombre_ah",
@@ -52,6 +63,28 @@ begin
       ), '[]'::jsonb)
       into v_features
       from public."CnxDomAp" g
+      left join lateral (
+        select h.cod_hab, h."name"
+        from hab h
+        where round(coalesce(g."cod_hab", 0)::numeric)::int <> 0
+          and h.cod_hab = round(g."cod_hab"::numeric)::int
+        limit 1
+      ) hc on true
+      left join lateral (
+        select h.cod_hab, h."name"
+        from hab h
+        where hc.cod_hab is null
+          and coalesce(btrim(g."nombre_hab"), '') <> ''
+          and translate(upper(btrim(regexp_replace(coalesce(g."nombre_hab", ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') in (h.n_d1, h.n_d2, h.n_name)
+        limit 1
+      ) hn on true
+      left join lateral (
+        select round(h."cod_hab"::numeric)::int as cod_hab, h."name"
+        from public."Habilitaciones" h
+        where hc.cod_hab is null and hn.cod_hab is null
+          and extensions.st_intersects(extensions.st_pointonsurface(extensions.st_force2d(g."geom")), h."geom")
+        limit 1
+      ) hs on true
       where g."geom" is not null
         and (
              coalesce(g."ap_1",'') ilike '%REHAB%'
@@ -60,12 +93,23 @@ begin
 
     -- Alcantarillado: conexiones domesticas REHABILITADAS y PROYECTADAS (segun alc_12)
     when 'cnx_alc' then
+      with hab as (
+        select
+          round(h."cod_hab"::numeric)::int as cod_hab,
+          h."name",
+          translate(upper(btrim(regexp_replace(coalesce(h."driven01", ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') as n_d1,
+          translate(upper(btrim(regexp_replace(coalesce(h."driven02", ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') as n_d2,
+          translate(upper(btrim(regexp_replace(coalesce(regexp_replace(h."name", '^[0-9]+[.) -]*', ''), ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') as n_name
+        from public."Habilitaciones" h
+      )
       select coalesce(jsonb_agg(
         jsonb_build_object(
           'type', 'Feature',
           'geometry', extensions.st_asgeojson(extensions.st_force2d(g."geom"))::jsonb,
           'properties', jsonb_build_object(
             'gid', g."gid",
+            'cod_hab', coalesce(hc.cod_hab, hn.cod_hab, hs.cod_hab, nullif(round(coalesce(g."cod_hab", 0)::numeric)::int, 0), 0),
+            'nombre_hab', coalesce(nullif(btrim(g."nombre_hab"), ''), hc."name", hn."name", hs."name", nullif(btrim(g."nombre_ah"), '')),
             'mz', g."mz",
             'lt', g."lt",
             'nombre_ah', g."nombre_ah",
@@ -87,6 +131,28 @@ begin
       ), '[]'::jsonb)
       into v_features
       from public."CnxDomAlc" g
+      left join lateral (
+        select h.cod_hab, h."name"
+        from hab h
+        where round(coalesce(g."cod_hab", 0)::numeric)::int <> 0
+          and h.cod_hab = round(g."cod_hab"::numeric)::int
+        limit 1
+      ) hc on true
+      left join lateral (
+        select h.cod_hab, h."name"
+        from hab h
+        where hc.cod_hab is null
+          and coalesce(btrim(g."nombre_hab"), '') <> ''
+          and translate(upper(btrim(regexp_replace(coalesce(g."nombre_hab", ''), '[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]+', ' ', 'g'))), 'ÁÉÍÓÚÑÜ', 'AEIOUNU') in (h.n_d1, h.n_d2, h.n_name)
+        limit 1
+      ) hn on true
+      left join lateral (
+        select round(h."cod_hab"::numeric)::int as cod_hab, h."name"
+        from public."Habilitaciones" h
+        where hc.cod_hab is null and hn.cod_hab is null
+          and extensions.st_intersects(extensions.st_pointonsurface(extensions.st_force2d(g."geom")), h."geom")
+        limit 1
+      ) hs on true
       where g."geom" is not null
         and (
              coalesce(g."alc_12",'') ilike '%REHAB%'

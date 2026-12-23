@@ -8,14 +8,17 @@
   <style>
     html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
     #layout { height: 100%; display: flex; flex-direction: column; }
-    header { padding: 10px 14px; background: #12324f; color: #fff; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-    header h1 { font-size: 17px; margin: 0 12px 0 0; }
-    header button { font-size: 13px; padding: 4px 9px; cursor: pointer; }
+    header { padding: 10px 14px; background: #12324f; color: #fff; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    header h1 { font-size: 17px; margin: 0 8px 0 0; }
+    header button { font-size: 13px; padding: 5px 10px; cursor: pointer; border-radius: 4px; border: 1px solid rgba(255,255,255,0.28); background: #1e4b73; color: #fff; }
+    header button:hover { background: #265d8d; }
+    header button.accent { background: #d97706; border-color: #b45309; font-weight: 600; }
+    header button.accent:hover { background: #b45309; }
     #status { padding: 6px 14px; background: #eef4f8; color: #274b63; font-size: 12px; min-height: 16px; }
     #status.error { color: #a11; background: #fdecec; }
     #main { flex: 1; display: flex; min-height: 0; }
     #map { flex: 1; }
-    #legend { width: 250px; padding: 12px; overflow: auto; background: #fff; border-left: 1px solid #ddd; font-size: 12px; }
+    #legend { width: 265px; padding: 12px; overflow: auto; background: #fff; border-left: 1px solid #ddd; font-size: 12px; }
     #legend h2 { font-size: 14px; margin: 0 0 8px; }
     #legend h3 { font-size: 12px; margin: 12px 0 4px; }
     .swatch { display: inline-block; width: 16px; height: 12px; margin-right: 6px; vertical-align: -2px; border: 1px solid #555; }
@@ -57,6 +60,99 @@
         -1px  1px 1.5px rgba(255, 255, 255, 0.98),
          1px  1px 1.5px rgba(255, 255, 255, 0.98);
     }
+    .val-sel { font-size: 11px; padding: 1px 2px; max-width: 108px; cursor: pointer; }
+    .val-sel.proy { color: #1f4e79; }
+    .val-sel.rehab { color: #1b7f3a; }
+    .val-msg { font-size: 11px; color: #1b7f3a; font-weight: 600; }
+    .val-msg.err { color: #a11; }
+
+    /* Formulario de validacion dentro del popup de lote */
+    .lote-pop { min-width: 265px; max-width: 330px; font-size: 12px; }
+    .lote-pop-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .lote-pop-title { font-size: 14px; font-weight: 700; color: #12324f; }
+    .lote-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+    .lote-badge.proy { background: #e8f1fb; color: #1f4e79; border: 1px solid #9ecae1; }
+    .lote-badge.rehab { background: #e7f6ec; color: #1b7f3a; border: 1px solid #a1d99b; }
+    .lote-badge.sin { background: #f3f4f6; color: #555; border: 1px solid #d1d5db; }
+    .lote-meta { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 11.5px; }
+    .lote-meta th { text-align: left; color: #556; padding: 2px 8px 2px 0; font-weight: 600; white-space: nowrap; vertical-align: top; }
+    .lote-meta td { padding: 2px 0; color: #111; }
+    .val-form { border-top: 1px solid #dde6ee; padding-top: 8px; }
+    .val-form-title { font-weight: 700; color: #12324f; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .val-radios { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .val-radio-opt {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 6px; border: 1.5px solid #cbd5e1; border-radius: 6px;
+      cursor: pointer; font-weight: 600; font-size: 12px; background: #fff; user-select: none;
+    }
+    .val-radio-opt input { margin: 0; cursor: pointer; }
+    .val-radio-opt.sel-proy { border-color: #2171b5; background: #eef6fc; color: #1f4e79; }
+    .val-radio-opt.sel-rehab { border-color: #238b45; background: #edf8f1; color: #1b7f3a; }
+    .val-field { margin-bottom: 6px; }
+    .val-field label { display: block; font-size: 11px; color: #475569; margin-bottom: 2px; font-weight: 600; }
+    .val-field input {
+      width: 100%; box-sizing: border-box; padding: 5px 7px; font-size: 12px;
+      border: 1px solid #cbd5e1; border-radius: 4px;
+    }
+    .val-field input:focus { outline: none; border-color: #1f6aa5; }
+    .val-actions { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+    .btn-save {
+      flex: 1; padding: 6px 10px; background: #12324f; color: #fff; border: 0;
+      border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-save:hover { background: #1b4973; }
+    .btn-save:disabled { opacity: 0.6; cursor: wait; }
+    .btn-clear {
+      padding: 6px 8px; background: #fff; color: #a11; border: 1px solid #e2b4b4;
+      border-radius: 4px; font-size: 11.5px; cursor: pointer;
+    }
+    .btn-clear:hover { background: #fdecec; }
+    .val-audit { font-size: 10.5px; color: #556; margin-top: 5px; background: #f8fafc; padding: 4px 6px; border-radius: 4px; border: 1px solid #e2e8f0; }
+
+    /* Sidebar summary card & button */
+    .res-box { background: #f7fafc; border: 1px solid #dce6ef; border-radius: 6px; padding: 8px; margin-top: 4px; }
+    .res-btn {
+      width: 100%; margin-top: 6px; padding: 6px 8px; background: #12324f; color: #fff;
+      border: 0; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .res-btn:hover { background: #1d4e7a; }
+
+    /* Modal de resultados de validacion */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(12, 24, 38, 0.55);
+      display: none; align-items: center; justify-content: center; z-index: 2000; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 980px; max-height: 88vh;
+      border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      padding: 12px 16px; background: #12324f; color: #fff;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-head h2 { margin: 0; font-size: 15px; }
+    .modal-close { background: transparent; border: 1px solid rgba(255,255,255,0.4); color: #fff; border-radius: 4px; padding: 3px 9px; cursor: pointer; font-size: 13px; }
+    .modal-bar {
+      padding: 10px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .modal-bar input, .modal-bar select { padding: 5px 8px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px; }
+    .modal-bar button { padding: 5px 10px; font-size: 12px; border-radius: 4px; cursor: pointer; border: 1px solid #12324f; background: #fff; color: #12324f; font-weight: 600; }
+    .modal-bar button.primary { background: #1b7f3a; border-color: #1b7f3a; color: #fff; }
+    .modal-stats { font-size: 12px; color: #334; margin-right: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+    .modal-body { flex: 1; overflow: auto; padding: 0 16px 14px; }
+    .res-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    .res-table th {
+      position: sticky; top: 0; background: #eef4f8; text-align: left;
+      padding: 7px 8px; border-bottom: 1px solid #cbd5e1; font-size: 11.5px; color: #1e3a5f;
+    }
+    .res-table td { padding: 6px 8px; border-bottom: 1px solid #eef2f6; vertical-align: middle; }
+    .res-table tr:hover td { background: #f8fbfe; }
+    .mini-btn { padding: 3px 7px; font-size: 11px; border-radius: 3px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; }
+    .mini-btn.go { color: #12324f; border-color: #94a3b8; font-weight: 600; }
+    .mini-btn.del { color: #a11; border-color: #e2b4b4; }
     @media (max-width: 800px) { #legend { display: none; } }
   </style>
 </head>
@@ -64,7 +160,8 @@
 <div id="layout">
   <header>
     <h1>GEOPORTAL - CONEXIONES DOMICILIARIAS</h1>
-    <button id="zoomLima">Zoom a las capas</button>
+    <button id="zoomLima" type="button">Zoom a las capas</button>
+    <button id="btnVerResultadosHeader" class="accent" type="button">Resultados de validación (0)</button>
     <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer">
       <input type="checkbox" id="habLabelsToggle" checked> Etiquetas de código (zoom ≥ 16)
     </label>
@@ -81,8 +178,58 @@
       <div class="item"><span class="swatch" style="background:#a1d99b"></span>ALC - proyectada</div>
       <h3>Frentes</h3>
       <div class="item"><span class="swatch" style="background:transparent;border:2px dashed #b30000"></span>Delimitación</div>
+      <h3>Validación de lotes</h3>
+      <div class="res-box">
+        <div class="item"><span class="swatch" style="background:transparent;border:2.5px solid #f59e0b"></span>Lote validado</div>
+        <label style="display:flex;align-items:center;gap:5px;margin:5px 0;cursor:pointer;font-size:11.5px">
+          <input type="checkbox" id="highlightValToggle" checked> Resaltar lotes validados
+        </label>
+        <div class="item" id="resumenValidacion" style="margin-top:6px">Cargando...</div>
+        <button id="btnVerResultadosSidebar" class="res-btn" type="button">Ver resultados de validación</button>
+      </div>
+      <p class="note">Toca cualquier lote en el mapa para abrir el formulario de validación (o usa el popup de Habilitaciones).</p>
       <p class="note" id="baseActual">Base: Google Earth</p>
     </aside>
+  </div>
+</div>
+
+<!-- Modal de resultados de validacion -->
+<div id="modalResultados" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">Resultados de Validación de Lotes</h2>
+      <button id="btnCerrarModal" class="modal-close" type="button">Cerrar ✕</button>
+    </div>
+    <div class="modal-bar">
+      <div class="modal-stats" id="modalStats">Cargando...</div>
+      <select id="filtroResTipo" title="Filtrar por tipo">
+        <option value="TODOS">Todos los tipos</option>
+        <option value="PROYECTADO">Proyectado</option>
+        <option value="REHABILITADO">Rehabilitado</option>
+      </select>
+      <input id="filtroResBusq" type="search" placeholder="Buscar responsable, Mz, Lt, hab..." style="min-width:210px" />
+      <button id="btnRefrescarRes" type="button">Actualizar</button>
+      <button id="btnExportarCsv" class="primary" type="button">Exportar CSV</button>
+    </div>
+    <div class="modal-body">
+      <table class="res-table">
+        <thead>
+          <tr>
+            <th>Habilitación / Asentamiento</th>
+            <th>Mz</th>
+            <th>Lt</th>
+            <th>Validación</th>
+            <th>Responsable</th>
+            <th>Observación</th>
+            <th>Fecha / Hora</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="resTableBody">
+          <tr><td colspan="8" style="padding:14px;color:#666">Cargando resultados...</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -91,8 +238,10 @@
   const SUPABASE_URL = 'https://lshyffpgnepbzaujxhjr.supabase.co';
   const PUBLISHABLE_KEY = 'sb_publishable_limdWru6IEGC8dEwYOP2MQ_K2rshj7u';
   const RPC_URL = SUPABASE_URL + '/rest/v1/rpc/geoportal_layer';
-  const HAB_LABEL_MIN_ZOOM = 16; // mascara por escala: sin etiquetas en la vista general
+  const HAB_LABEL_MIN_ZOOM = 16;
+  const RESP_STORAGE_KEY = 'geoportal_val_responsable';
   let habLabelsEnabled = true;
+  let highlightValEnabled = true;
 
   const map = L.map('map', { preferCanvas: true }).setView([-12.25, -76.90], 12);
   const baseMaps = {
@@ -126,20 +275,22 @@
     if (typeof v === 'number') return v.toLocaleString('es-PE', { maximumFractionDigits: 2 });
     return String(v);
   }
-  function popup(fields) {
-    return function (feature, layer) {
-      const p = feature.properties || {};
-      let html = '<table>';
-      for (const [label, key] of fields) {
-        const v = fmt(p[key]);
-        html += rowHtml(label, v == null ? '—' : String(v).slice(0, 160));
-      }
-      layer.bindPopup(html + '</table>', { maxWidth: 360 });
-    };
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString('es-PE', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+  function getSavedResponsable() {
+    try { return localStorage.getItem(RESP_STORAGE_KEY) || ''; } catch (_) { return ''; }
+  }
+  function setSavedResponsable(name) {
+    try { if (name) localStorage.setItem(RESP_STORAGE_KEY, name); } catch (_) {}
   }
 
-  // Avance y detalle de lotes calculados en Supabase/PostGIS
-  // (db/migrations/002_habilitaciones_avance.sql y 003_habilitaciones_lotes.sql)
   const RPC_HEADERS = {
     'apikey': PUBLISHABLE_KEY,
     'Authorization': 'Bearer ' + PUBLISHABLE_KEY,
@@ -151,9 +302,14 @@
 
   async function rpc(name, body) {
     const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
-      method: 'POST', headers: RPC_HEADERS, body: JSON.stringify(body)
+      method: 'POST', headers: RPC_HEADERS, body: JSON.stringify(body || {})
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status + ' - ' + (await res.text()).slice(0, 160));
+    if (!res.ok) {
+      const txt = await res.text();
+      let msg = txt.slice(0, 200);
+      try { const j = JSON.parse(txt); if (j && j.message) msg = j.message; } catch (_) {}
+      throw new Error(msg || ('HTTP ' + res.status));
+    }
     return res.json();
   }
   async function loadAvance() {
@@ -170,20 +326,149 @@
     return rows;
   }
 
+  // Validacion manual de lotes (db/migrations/004_validacion_lotes.sql)
+  // Clave unica: cod_hab|zona_key|mz|lt
+  const validacionByKey = new Map();
+  let allValidacionesLoaded = false;
+
+  function normCodHab(v) {
+    const n = Math.round(Number(v) || 0);
+    return n > 0 ? n : 0;
+  }
+  function lotZonaKey(p) {
+    const cod = normCodHab(p && p.cod_hab);
+    if (cod > 0) return '';
+    return String((p && (p.nombre_hab || p.nombre_ah || p.distrito)) || '').trim().toUpperCase();
+  }
+  function valKey(cod, zonaKey, mz, lt) {
+    const c = normCodHab(cod);
+    const z = c > 0 ? '' : String(zonaKey || '').trim().toUpperCase();
+    return c + '|' + z + '|' + String(mz == null ? '' : mz).trim() + '|' + String(lt == null ? '' : lt).trim();
+  }
+  const loteKey = (mz, lt) => String(mz == null ? '' : mz).trim() + '|' + String(lt == null ? '' : lt).trim();
+
+  function getValForProps(p) {
+    if (!p) return null;
+    const cod = normCodHab(p.cod_hab);
+    const z = lotZonaKey(p);
+    return validacionByKey.get(valKey(cod, z, p.mz, p.lt)) || null;
+  }
+
+  async function loadAllValidaciones() {
+    const rows = await rpc('geoportal_validacion_lotes', { p_cod_hab: null });
+    validacionByKey.clear();
+    for (const r of rows) {
+      validacionByKey.set(valKey(r.cod_hab, r.zona_key, r.mz, r.lt), r);
+    }
+    allValidacionesLoaded = true;
+    restyleValidatedLots();
+  }
+
+  async function loadValidacion(cod) {
+    const c = normCodHab(cod);
+    const rows = await rpc('geoportal_validacion_lotes', { p_cod_hab: c });
+    // Sincronizar en el mapa global para ese cod_hab
+    for (const [k, v] of validacionByKey.entries()) {
+      if (normCodHab(v.cod_hab) === c) validacionByKey.delete(k);
+    }
+    const mapa = new Map();
+    for (const r of rows) {
+      validacionByKey.set(valKey(r.cod_hab, r.zona_key, r.mz, r.lt), r);
+      mapa.set(loteKey(r.mz, r.lt), r);
+    }
+    restyleValidatedLots();
+    return mapa;
+  }
+
+  async function saveValidacion(opts) {
+    const cod = normCodHab(opts.cod_hab);
+    const zonaKey = cod > 0 ? '' : String(opts.zona_key || '').trim().toUpperCase();
+    const mz = String(opts.mz == null ? '' : opts.mz).trim();
+    const lt = String(opts.lt == null ? '' : opts.lt).trim();
+    const tipo = String(opts.tipo || '').trim().toUpperCase();
+    const resp = String(opts.responsable || '').trim();
+    const obs = String(opts.observacion || '').trim();
+    const key = valKey(cod, zonaKey, mz, lt);
+
+    if (tipo) {
+      if (!resp) throw new Error('Ingresa el nombre del responsable');
+      setSavedResponsable(resp);
+      const saved = await rpc('geoportal_validacion_guardar', {
+        p_cod_hab: cod,
+        p_mz: mz,
+        p_lt: lt,
+        p_tipo: tipo,
+        p_responsable: resp,
+        p_observacion: obs || null,
+        p_zona_key: zonaKey,
+        p_nombre_hab: opts.nombre_hab || null,
+        p_distrito: opts.distrito || null
+      });
+      validacionByKey.set(key, saved);
+    } else {
+      await rpc('geoportal_validacion_borrar', {
+        p_cod_hab: cod,
+        p_mz: mz,
+        p_lt: lt,
+        p_zona_key: zonaKey
+      });
+      validacionByKey.delete(key);
+    }
+    restyleValidatedLots();
+    refreshResumenValidacion();
+    return validacionByKey.get(key) || null;
+  }
+
+  async function refreshResumenValidacion() {
+    const el = document.getElementById('resumenValidacion');
+    const hdrBtn = document.getElementById('btnVerResultadosHeader');
+    try {
+      const s = await rpc('geoportal_validacion_resumen', {});
+      const total = Number(s.total || 0);
+      el.innerHTML = '<strong>' + esc(fmt(total) || '0') + '</strong> validados · ' +
+        '<span style="color:#1f4e79">Proyectados: ' + esc(fmt(s.proyectados) || '0') + '</span> · ' +
+        '<span style="color:#1b7f3a">Rehabilitados: ' + esc(fmt(s.rehabilitados) || '0') + '</span>';
+      hdrBtn.textContent = 'Resultados de validación (' + total + ')';
+    } catch (err) {
+      el.textContent = 'Resumen no disponible. Aplica 004_validacion_lotes.sql';
+    }
+  }
+
+  function restyleValidatedLots() {
+    for (const key of ['cnx_ap', 'cnx_alc']) {
+      const d = defs.find(x => x.key === key);
+      if (!d || !layers[key]) continue;
+      layers[key].eachLayer(l => {
+        if (l.feature) l.setStyle(d.style(l.feature));
+      });
+    }
+  }
+
   function rowHtml(label, value) {
     return '<tr><th style="text-align:left;padding-right:8px">' + esc(label) + '</th><td>' + esc(String(value)) + '</td></tr>';
   }
-  function pctStr(v) { return v == null ? 'â€”' : Number(v).toFixed(1) + '%'; }
+  function pctStr(v) { return v == null ? '—' : Number(v).toFixed(1) + '%'; }
   function barHtml(pct) {
     const w = pct == null ? 0 : Math.max(0, Math.min(100, Number(pct)));
     return '<div style="height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:6px 0">' +
       '<div style="height:100%;width:' + w.toFixed(1) + '%;background:#2b8cbe"></div></div>';
   }
-  function lotesHtml(lotes, filtro) {
-    const lista = filtro === 'ejec' ? lotes.filter(l => l.estado === 'EJECUTADO')
-      : filtro === 'pend' ? lotes.filter(l => l.estado === 'PENDIENTE') : lotes;
+
+  function lotesHtml(lotes, filtro, valFiltro, valMap, respVal) {
+    const valRow = l => valMap.get(loteKey(l.mz, l.lt)) || null;
+    const valOf = l => (valRow(l) || {}).tipo || '';
+    const lista = lotes.filter(l =>
+      (filtro === 'ejec' ? l.estado === 'EJECUTADO'
+        : filtro === 'pend' ? l.estado === 'PENDIENTE' : true) &&
+      (valFiltro === 'proy' ? valOf(l) === 'PROYECTADO'
+        : valFiltro === 'rehab' ? valOf(l) === 'REHABILITADO'
+        : valFiltro === 'sinval' ? valOf(l) === '' : true)
+    );
     const ejec = lotes.filter(l => l.estado === 'EJECUTADO').length;
     const pend = lotes.length - ejec;
+    const nProy = lotes.filter(l => valOf(l) === 'PROYECTADO').length;
+    const nRehab = lotes.filter(l => valOf(l) === 'REHABILITADO').length;
+    const nSin = lotes.length - nProy - nRehab;
     let html = '<div style="margin:8px 0 4px;display:flex;gap:4px;flex-wrap:wrap">' +
       '<button type="button" data-filtro="todos" style="font-size:11px;padding:2px 6px;cursor:pointer" class="' +
       (filtro === 'todos' ? 'act' : '') + '">Todos (' + lotes.length + ')</button>' +
@@ -192,41 +477,112 @@
       '<button type="button" data-filtro="pend" style="font-size:11px;padding:2px 6px;cursor:pointer" class="' +
       (filtro === 'pend' ? 'act' : '') + '">Pendientes (' + pend + ')</button>' +
       '</div>';
-    html += '<div style="max-height:260px;overflow:auto;border:1px solid #ddd">';
+    html += '<div style="margin:4px 0 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">' +
+      '<label style="font-size:11px;font-weight:600;color:#12324f">Responsable:</label>' +
+      '<input type="text" data-habresp value="' + esc(respVal) + '" placeholder="Nombre del responsable" ' +
+      'style="flex:1;min-width:140px;font-size:11.5px;padding:3px 6px;border:1px solid #bbb;border-radius:3px" />' +
+      '</div>';
+    html += '<div style="margin:0 0 6px;display:flex;gap:4px;flex-wrap:wrap;align-items:center">' +
+      '<strong style="font-size:11px">Validación:</strong>' +
+      '<button type="button" data-valfiltro="todas" style="font-size:11px;padding:2px 6px;cursor:pointer">Todas (' + lotes.length + ')</button>' +
+      '<button type="button" data-valfiltro="proy" style="font-size:11px;padding:2px 6px;cursor:pointer">Proyectados (' + nProy + ')</button>' +
+      '<button type="button" data-valfiltro="rehab" style="font-size:11px;padding:2px 6px;cursor:pointer">Rehabilitados (' + nRehab + ')</button>' +
+      '<button type="button" data-valfiltro="sinval" style="font-size:11px;padding:2px 6px;cursor:pointer">Sin validar (' + nSin + ')</button>' +
+      '<span class="val-msg" data-valmsg style="margin-left:auto"></span></div>';
+    html += '<div style="max-height:240px;overflow:auto;border:1px solid #ddd">';
     html += '<table style="border-collapse:collapse;width:100%;font-size:11px">';
     html += '<thead><tr style="background:#f3f6f8"><th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Mz</th>' +
       '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Lt</th>' +
       '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Estado</th>' +
       '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">AP</th>' +
-      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">ALC</th></tr></thead><tbody>';
-    if (!lista.length) html += '<tr><td colspan="5" style="padding:6px;color:#666">Sin lotes en este filtro</td></tr>';
+      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">ALC</th>' +
+      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Validación</th></tr></thead><tbody>';
+    if (!lista.length) html += '<tr><td colspan="6" style="padding:6px;color:#666">Sin lotes en este filtro</td></tr>';
     for (const l of lista) {
       const done = l.estado === 'EJECUTADO';
       const color = done ? (l.parcial ? '#b8860b' : '#1b7f3a') : '#a11';
       const label = done ? (l.parcial ? 'EJEC. PARCIAL' : 'EJECUTADO') : 'PENDIENTE';
+      const vr = valRow(l);
+      const val = vr ? vr.tipo : '';
+      const selCls = val === 'PROYECTADO' ? 'val-sel proy' : val === 'REHABILITADO' ? 'val-sel rehab' : 'val-sel';
+      const titleInfo = vr && vr.responsable ? ('Validado por ' + vr.responsable) : 'Validación del lote';
       html += '<tr style="border-bottom:1px solid #eee">' +
         '<td style="padding:3px 6px">' + esc(fmt(l.mz)) + '</td>' +
         '<td style="padding:3px 6px">' + esc(fmt(l.lt)) + '</td>' +
         '<td style="padding:3px 6px;color:' + color + ';font-weight:600">' + label + '</td>' +
-        '<td style="padding:3px 6px">' + esc(fmt(l.ap_ejecutado) || 'â€”') + '</td>' +
-        '<td style="padding:3px 6px">' + esc(fmt(l.alc_ejecutado) || 'â€”') + '</td></tr>';
+        '<td style="padding:3px 6px">' + esc(fmt(l.ap_ejecutado) || '—') + '</td>' +
+        '<td style="padding:3px 6px">' + esc(fmt(l.alc_ejecutado) || '—') + '</td>' +
+        '<td style="padding:3px 6px"><select class="' + selCls + '" data-valmz="' + esc(l.mz) + '" data-vallt="' + esc(l.lt) + '" title="' + esc(titleInfo) + '">' +
+        '<option value=""' + (val === '' ? ' selected' : '') + '>Sin validar</option>' +
+        '<option value="PROYECTADO"' + (val === 'PROYECTADO' ? ' selected' : '') + '>Proyectado</option>' +
+        '<option value="REHABILITADO"' + (val === 'REHABILITADO' ? ' selected' : '') + '>Rehabilitado</option>' +
+        '</select></td></tr>';
     }
     html += '</tbody></table></div>';
     return html;
   }
+
   function habPopup(feature, layer) {
     const p = feature.properties || {};
     const cod = Number(p.cod_hab);
     let filtro = 'todos';
+    let valFiltro = 'todas';
+    let valMap = new Map();
     let openSeq = 0;
 
-    function renderLotes(box, lotes) {
-      box.innerHTML = lotesHtml(lotes, filtro);
+    function renderLotes(box, lotes, msg, isError) {
+      const respCurrent = (box.querySelector('[data-habresp]') || {}).value;
+      const respVal = respCurrent != null ? respCurrent : getSavedResponsable();
+      box.innerHTML = lotesHtml(lotes, filtro, valFiltro, valMap, respVal);
+      const msgEl = box.querySelector('[data-valmsg]');
+      if (msgEl && msg) { msgEl.textContent = msg; msgEl.className = isError ? 'val-msg err' : 'val-msg'; }
+      const respInput = box.querySelector('[data-habresp]');
+      if (respInput) {
+        respInput.oninput = () => setSavedResponsable(respInput.value.trim());
+      }
       box.querySelectorAll('button[data-filtro]').forEach(btn => {
         btn.style.fontWeight = btn.dataset.filtro === filtro ? '700' : '400';
         btn.style.background = btn.dataset.filtro === filtro ? '#dbeaf3' : '#fff';
         btn.style.border = '1px solid #bbb';
         btn.onclick = () => { filtro = btn.dataset.filtro; renderLotes(box, lotes); };
+      });
+      box.querySelectorAll('button[data-valfiltro]').forEach(btn => {
+        btn.style.fontWeight = btn.dataset.valfiltro === valFiltro ? '700' : '400';
+        btn.style.background = btn.dataset.valfiltro === valFiltro ? '#dbeaf3' : '#fff';
+        btn.style.border = '1px solid #bbb';
+        btn.onclick = () => { valFiltro = btn.dataset.valfiltro; renderLotes(box, lotes); };
+      });
+      box.querySelectorAll('select[data-valmz]').forEach(sel => {
+        sel.onchange = async () => {
+          const respName = respInput ? respInput.value.trim() : getSavedResponsable();
+          if (sel.value && !respName) {
+            sel.value = (valMap.get(loteKey(sel.dataset.valmz, sel.dataset.vallt)) || {}).tipo || '';
+            renderLotes(box, lotes, 'Ingresa el responsable arriba', true);
+            const inp = box.querySelector('[data-habresp]');
+            if (inp) inp.focus();
+            return;
+          }
+          sel.disabled = true;
+          try {
+            const saved = await saveValidacion({
+              cod_hab: cod,
+              mz: sel.dataset.valmz,
+              lt: sel.dataset.vallt,
+              tipo: sel.value,
+              responsable: respName,
+              nombre_hab: p.name || null,
+              distrito: p.distrito || null
+            });
+            const k = loteKey(sel.dataset.valmz, sel.dataset.vallt);
+            if (saved) valMap.set(k, saved);
+            else valMap.delete(k);
+            renderLotes(box, lotes, 'Guardado');
+          } catch (err) {
+            sel.disabled = false;
+            sel.value = (valMap.get(loteKey(sel.dataset.valmz, sel.dataset.vallt)) || {}).tipo || '';
+            renderLotes(box, lotes, 'Error: ' + err.message.slice(0, 70), true);
+          }
+        };
       });
     }
 
@@ -234,19 +590,20 @@
       const seq = ++openSeq;
       const el = layer.getPopup().getElement();
       if (!el) return;
+      if (!el.dataset.valInit) { L.DomEvent.disableClickPropagation(el); el.dataset.valInit = '1'; }
       const box = el.querySelector('.hab-lotes');
       if (!box) return;
       try {
-        const lotes = await loadLotes(cod);
+        const [lotes, val] = await Promise.all([loadLotes(cod), loadValidacion(cod)]);
         if (seq !== openSeq || !layer.getPopup().isOpen()) return;
+        valMap = val;
         renderLotes(box, lotes);
       } catch (err) {
         if (seq === openSeq) box.innerHTML = '<div style="color:#a11;font-size:11px;margin-top:6px">No se pudo cargar el detalle de lotes: ' +
-          esc(err.message) + '. Aplica db/migrations/003_habilitaciones_lotes.sql</div>';
+          esc(err.message) + '. Aplica db/migrations/003_habilitaciones_lotes.sql y 004_validacion_lotes.sql</div>';
       }
     });
 
-    // El avance y el listado se leen de PostGIS (se actualizan al recargar la capa)
     layer.bindPopup(function () {
       const a = avanceByCod.get(cod);
       let html = '<table>';
@@ -278,19 +635,186 @@
     }, { maxWidth: 460, maxHeight: 560 });
   }
 
-  function cnxPopup(feature, layer) {
-    const p = feature.properties || {};
-    const rehab = p.estado === 'REHABILITADO';
-    const fields = rehab
-      ? [['Estado', 'estado'], ['Mz', 'mz'], ['Lt', 'lt'], ['Distrito', 'distrito'], ['Ejecutado', 'ejecutado']]
-      : [['Estado', 'estado'], ['Mz', 'mz'], ['Lt', 'lt'], ['Asentamiento', 'nombre_ah'],
-         ['Distrito', 'distrito'], ['Tipo', 'tipo_cnx'], ['Ejecutado', 'ejecutado'], ['Apto', 'apto'], ['Habitado', 'habitado']];
-    let html = '<table>';
-    for (const [label, key] of fields) {
-      const v = fmt(p[key]);
-      html += rowHtml(label, v == null ? '—' : String(v).slice(0, 160));
+  // Popup con formulario de validacion al tocar cualquier lote (AP o ALC)
+  function buildLotePopupHtml(p, servicioLabel, valRow) {
+    const cod = normCodHab(p.cod_hab);
+    const habLabel = cod > 0
+      ? (cod + (p.nombre_hab ? ' · ' + p.nombre_hab : ''))
+      : (p.nombre_hab || p.nombre_ah || 'Sin código de habilitación');
+    const currentTipo = valRow ? valRow.tipo : '';
+    const badgeCls = currentTipo === 'PROYECTADO' ? 'lote-badge proy'
+      : currentTipo === 'REHABILITADO' ? 'lote-badge rehab' : 'lote-badge sin';
+    const badgeTxt = currentTipo ? ('Validado: ' + currentTipo) : 'Sin validar';
+    const respValue = (valRow && valRow.responsable) ? valRow.responsable : getSavedResponsable();
+    const obsValue = (valRow && valRow.observacion) ? valRow.observacion : '';
+    const defaultTipo = currentTipo || '';
+
+    let html = '<div class="lote-pop">';
+    html += '<div class="lote-pop-head">' +
+      '<div class="lote-pop-title">Mz ' + esc(fmt(p.mz) || '—') + ' · Lt ' + esc(fmt(p.lt) || '—') + '</div>' +
+      '<span class="' + badgeCls + '" data-pop-badge>' + esc(badgeTxt) + '</span>' +
+    '</div>';
+
+    html += '<table class="lote-meta">';
+    html += '<tr><th>Habilitación</th><td>' + esc(habLabel) + '</td></tr>';
+    html += '<tr><th>Distrito</th><td>' + esc(fmt(p.distrito) || '—') + '</td></tr>';
+    html += '<tr><th>Capa (' + esc(servicioLabel) + ')</th><td>' + esc(fmt(p.estado) || '—') +
+      (p.ejecutado ? (' · Ejec: ' + esc(fmt(p.ejecutado))) : ' · Pendiente') + '</td></tr>';
+    if (p.tipo_cnx) html += '<tr><th>Tipo cnx.</th><td>' + esc(fmt(p.tipo_cnx)) + '</td></tr>';
+    if (p.apto || p.habitado) {
+      html += '<tr><th>Apto / Hab.</th><td>' + esc(fmt(p.apto) || '—') + ' / ' + esc(fmt(p.habitado) || '—') + '</td></tr>';
     }
-    layer.bindPopup(html + '</table>', { maxWidth: 360 });
+    html += '</table>';
+
+    html += '<form class="val-form" data-val-form>';
+    html += '<div class="val-form-title"><span>Formulario de validación</span><span class="val-msg" data-pop-msg></span></div>';
+    html += '<div class="val-radios">' +
+      '<label class="val-radio-opt ' + (defaultTipo === 'PROYECTADO' ? 'sel-proy' : '') + '" data-opt="PROYECTADO">' +
+        '<input type="radio" name="val_tipo" value="PROYECTADO"' + (defaultTipo === 'PROYECTADO' ? ' checked' : '') + '> Proyectado' +
+      '</label>' +
+      '<label class="val-radio-opt ' + (defaultTipo === 'REHABILITADO' ? 'sel-rehab' : '') + '" data-opt="REHABILITADO">' +
+        '<input type="radio" name="val_tipo" value="REHABILITADO"' + (defaultTipo === 'REHABILITADO' ? ' checked' : '') + '> Rehabilitado' +
+      '</label>' +
+    '</div>';
+
+    html += '<div class="val-field">' +
+      '<label>Nombre del responsable *</label>' +
+      '<input type="text" name="responsable" required maxlength="120" value="' + esc(respValue) + '" placeholder="Ej. Juan Pérez" />' +
+    '</div>';
+    html += '<div class="val-field">' +
+      '<label>Observación (opcional)</label>' +
+      '<input type="text" name="observacion" maxlength="240" value="' + esc(obsValue) + '" placeholder="Comentario de campo..." />' +
+    '</div>';
+
+    if (valRow && (valRow.responsable || valRow.validado_en)) {
+      html += '<div class="val-audit" data-pop-audit>Última validación: <strong>' + esc(valRow.responsable || '—') +
+        '</strong> · ' + esc(fmtDate(valRow.validado_en)) + '</div>';
+    } else {
+      html += '<div class="val-audit" data-pop-audit style="display:none"></div>';
+    }
+
+    html += '<div class="val-actions">' +
+      '<button type="submit" class="btn-save" data-pop-save>Guardar validación</button>' +
+      '<button type="button" class="btn-clear" data-pop-clear style="' + (valRow ? '' : 'display:none') + '">Quitar</button>' +
+    '</div>';
+    html += '</form></div>';
+    return html;
+  }
+
+  function cnxPopup(servicioLabel) {
+    return function (feature, layer) {
+      const p = feature.properties || {};
+
+      function wireForm(el, msgText, isErr) {
+        if (!el) return;
+        if (!el.dataset.valInit) { L.DomEvent.disableClickPropagation(el); el.dataset.valInit = '1'; }
+        const form = el.querySelector('[data-val-form]');
+        if (!form) return;
+        const msgEl = form.querySelector('[data-pop-msg]');
+        const respInput = form.querySelector('input[name="responsable"]');
+        const obsInput = form.querySelector('input[name="observacion"]');
+        const saveBtn = form.querySelector('[data-pop-save]');
+        const clearBtn = form.querySelector('[data-pop-clear]');
+        const radios = form.querySelectorAll('input[name="val_tipo"]');
+        const opts = form.querySelectorAll('[data-opt]');
+
+        function syncRadioStyles() {
+          const checked = form.querySelector('input[name="val_tipo"]:checked');
+          const val = checked ? checked.value : '';
+          opts.forEach(lbl => {
+            lbl.className = 'val-radio-opt' +
+              (lbl.dataset.opt === 'PROYECTADO' && val === 'PROYECTADO' ? ' sel-proy'
+                : lbl.dataset.opt === 'REHABILITADO' && val === 'REHABILITADO' ? ' sel-rehab' : '');
+          });
+        }
+        radios.forEach(r => { r.onchange = syncRadioStyles; });
+
+        if (msgEl && msgText) {
+          msgEl.textContent = msgText;
+          msgEl.className = isErr ? 'val-msg err' : 'val-msg';
+        }
+
+        form.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const checked = form.querySelector('input[name="val_tipo"]:checked');
+          const tipo = checked ? checked.value : '';
+          const resp = respInput.value.trim();
+          const obs = obsInput.value.trim();
+          if (!tipo) {
+            msgEl.textContent = 'Elige Proyectado o Rehabilitado';
+            msgEl.className = 'val-msg err';
+            return;
+          }
+          if (!resp) {
+            msgEl.textContent = 'Ingresa tu nombre';
+            msgEl.className = 'val-msg err';
+            respInput.focus();
+            return;
+          }
+          saveBtn.disabled = true;
+          clearBtn.disabled = true;
+          msgEl.textContent = 'Guardando...';
+          msgEl.className = 'val-msg';
+          try {
+            const saved = await saveValidacion({
+              cod_hab: normCodHab(p.cod_hab),
+              zona_key: lotZonaKey(p),
+              mz: p.mz,
+              lt: p.lt,
+              tipo,
+              responsable: resp,
+              observacion: obs,
+              nombre_hab: p.nombre_hab || p.nombre_ah || null,
+              distrito: p.distrito || null
+            });
+            layer.setPopupContent(buildLotePopupHtml(p, servicioLabel, saved));
+            wireForm(layer.getPopup().getElement(), 'Guardado ✓', false);
+          } catch (err) {
+            saveBtn.disabled = false;
+            clearBtn.disabled = false;
+            msgEl.textContent = err.message.slice(0, 70);
+            msgEl.className = 'val-msg err';
+          }
+        };
+
+        clearBtn.onclick = async () => {
+          saveBtn.disabled = true;
+          clearBtn.disabled = true;
+          msgEl.textContent = 'Quitando...';
+          msgEl.className = 'val-msg';
+          try {
+            await saveValidacion({
+              cod_hab: normCodHab(p.cod_hab),
+              zona_key: lotZonaKey(p),
+              mz: p.mz,
+              lt: p.lt,
+              tipo: ''
+            });
+            layer.setPopupContent(buildLotePopupHtml(p, servicioLabel, null));
+            wireForm(layer.getPopup().getElement(), 'Validación quitada', false);
+          } catch (err) {
+            saveBtn.disabled = false;
+            clearBtn.disabled = false;
+            msgEl.textContent = err.message.slice(0, 70);
+            msgEl.className = 'val-msg err';
+          }
+        };
+      }
+
+      layer.bindPopup(function () {
+        return buildLotePopupHtml(p, servicioLabel, getValForProps(p));
+      }, { maxWidth: 360 });
+
+      layer.on('popupopen', async () => {
+        if (!allValidacionesLoaded) {
+          try { await loadAllValidaciones(); } catch (_) {}
+          if (layer.getPopup().isOpen()) {
+            layer.setPopupContent(buildLotePopupHtml(p, servicioLabel, getValForProps(p)));
+          }
+        }
+        wireForm(layer.getPopup().getElement());
+      });
+    };
   }
 
   const defs = [
@@ -314,24 +838,32 @@
     {
       key: 'cnx_ap', label: 'AP - rehabilitadas / proyectadas',
       style: (f) => {
-        const rehab = (f.properties || {}).estado === 'REHABILITADO';
+        const p = f.properties || {};
+        const rehab = p.estado === 'REHABILITADO';
+        const val = highlightValEnabled && getValForProps(p);
         return {
-          color: rehab ? '#08306b' : '#6baed6', weight: rehab ? 1 : 0.5,
-          fillColor: rehab ? '#2171b5' : '#9ecae1', fillOpacity: rehab ? 0.7 : 0.45
+          color: val ? '#f59e0b' : (rehab ? '#08306b' : '#6baed6'),
+          weight: val ? 2.5 : (rehab ? 1 : 0.5),
+          fillColor: rehab ? '#2171b5' : '#9ecae1',
+          fillOpacity: rehab ? 0.72 : 0.45
         };
       },
-      popup: cnxPopup
+      popup: cnxPopup('AP')
     },
     {
       key: 'cnx_alc', label: 'ALC - rehabilitadas / proyectadas',
       style: (f) => {
-        const rehab = (f.properties || {}).estado === 'REHABILITADO';
+        const p = f.properties || {};
+        const rehab = p.estado === 'REHABILITADO';
+        const val = highlightValEnabled && getValForProps(p);
         return {
-          color: rehab ? '#00441b' : '#74c476', weight: rehab ? 1 : 0.5,
-          fillColor: rehab ? '#238b45' : '#a1d99b', fillOpacity: rehab ? 0.7 : 0.45
+          color: val ? '#f59e0b' : (rehab ? '#00441b' : '#74c476'),
+          weight: val ? 2.5 : (rehab ? 1 : 0.5),
+          fillColor: rehab ? '#238b45' : '#a1d99b',
+          fillOpacity: rehab ? 0.72 : 0.45
         };
       },
-      popup: cnxPopup
+      popup: cnxPopup('ALC')
     },
     {
       key: 'habilitaciones', label: 'Habilitaciones (Visados)',
@@ -394,11 +926,7 @@
   async function fetchGeoJSON(key) {
     const res = await fetch(RPC_URL, {
       method: 'POST',
-      headers: {
-        'apikey': PUBLISHABLE_KEY,
-        'Authorization': 'Bearer ' + PUBLISHABLE_KEY,
-        'Content-Type': 'application/json'
-      },
+      headers: RPC_HEADERS,
       body: JSON.stringify({ p_layer: key })
     });
     if (!res.ok) throw new Error('HTTP ' + res.status + ' - ' + (await res.text()).slice(0, 160));
@@ -417,7 +945,6 @@
       if (key === 'habilitaciones') {
         try {
           await loadAvance();
-          // Reaplicar estilo: depende del avance por lotes totales (no del distrito)
           const habDef = defs.find(d => d.key === 'habilitaciones');
           layers['habilitaciones'].eachLayer(l => { if (habDef && l.feature) l.setStyle(habDef.style(l.feature)); });
         } catch (err) {
@@ -430,6 +957,7 @@
       setStatus('Capas cargadas: ' + defs.filter(d => state[d.key].loaded)
         .map(d => d.key + ' (' + layers[d.key].getLayers().length + ')').join(' | '));
       if (key === 'habilitaciones') updateHabLabels();
+      if ((key === 'cnx_ap' || key === 'cnx_alc') && allValidacionesLoaded) restyleValidatedLots();
     } catch (err) {
       setStatus('Error al cargar ' + key + ': ' + err.message, true);
     } finally {
@@ -469,20 +997,175 @@
     habLabelsEnabled = e.target.checked;
     updateHabLabels();
   });
+  document.getElementById('highlightValToggle').addEventListener('change', (e) => {
+    highlightValEnabled = e.target.checked;
+    restyleValidatedLots();
+  });
   document.getElementById('zoomLima').addEventListener('click', () => {
     const visibles = defs.filter(d => map.hasLayer(layers[d.key])).map(d => layers[d.key]);
     const grupo = L.featureGroup(visibles.length ? visibles : [layers.cnx_ap, layers.cnx_alc]);
     if (grupo.getBounds().isValid()) map.fitBounds(grupo.getBounds(), { padding: [25, 25], maxZoom: 15 });
   });
 
+  // Modal de resultados de validacion
+  const modalEl = document.getElementById('modalResultados');
+  const resBody = document.getElementById('resTableBody');
+  const modalStats = document.getElementById('modalStats');
+  const filtroTipoEl = document.getElementById('filtroResTipo');
+  const filtroBusqEl = document.getElementById('filtroResBusq');
+  let lastListado = [];
+
+  function findLotLayer(cod, zonaKey, mz, lt) {
+    const targetKey = valKey(cod, zonaKey, mz, lt);
+    for (const key of ['cnx_alc', 'cnx_ap']) {
+      if (!layers[key]) continue;
+      for (const l of layers[key].getLayers()) {
+        const p = (l.feature && l.feature.properties) || {};
+        if (valKey(p.cod_hab, lotZonaKey(p), p.mz, p.lt) === targetKey) {
+          return { layerName: key, layer: l };
+        }
+      }
+    }
+    return null;
+  }
+
+  function locateLotOnMap(row) {
+    closeModal();
+    const match = findLotLayer(row.cod_hab, row.zona_key, row.mz, row.lt);
+    if (match) {
+      if (!map.hasLayer(layers[match.layerName])) map.addLayer(layers[match.layerName]);
+      const b = match.layer.getBounds();
+      if (b.isValid()) map.fitBounds(b, { maxZoom: 19, padding: [40, 40] });
+      setTimeout(() => match.layer.openPopup(), 200);
+      return;
+    }
+    if (row.cod_hab > 0 && state.habilitaciones.loaded) {
+      const habLayer = layers.habilitaciones.getLayers().find(
+        l => normCodHab((l.feature && l.feature.properties || {}).cod_hab) === normCodHab(row.cod_hab)
+      );
+      if (habLayer) {
+        if (!map.hasLayer(layers.habilitaciones)) map.addLayer(layers.habilitaciones);
+        map.fitBounds(habLayer.getBounds(), { maxZoom: 17, padding: [30, 30] });
+        setTimeout(() => habLayer.openPopup(), 200);
+        return;
+      }
+    }
+    setStatus('No se encontró la geometría cargada para Mz ' + row.mz + ' Lt ' + row.lt, true);
+  }
+
+  async function loadResultadosModal() {
+    resBody.innerHTML = '<tr><td colspan="8" style="padding:14px;color:#666">Consultando Supabase...</td></tr>';
+    try {
+      const rows = await rpc('geoportal_validacion_listar', {
+        p_tipo: filtroTipoEl.value === 'TODOS' ? null : filtroTipoEl.value,
+        p_busqueda: filtroBusqEl.value.trim() || null
+      });
+      lastListado = rows || [];
+      const nProy = lastListado.filter(r => r.tipo === 'PROYECTADO').length;
+      const nRehab = lastListado.filter(r => r.tipo === 'REHABILITADO').length;
+      modalStats.innerHTML =
+        '<span>Mostrando: <strong>' + esc(fmt(lastListado.length) || '0') + '</strong></span>' +
+        '<span style="color:#1f4e79">Proyectados: <strong>' + esc(fmt(nProy) || '0') + '</strong></span>' +
+        '<span style="color:#1b7f3a">Rehabilitados: <strong>' + esc(fmt(nRehab) || '0') + '</strong></span>';
+
+      if (!lastListado.length) {
+        resBody.innerHTML = '<tr><td colspan="8" style="padding:16px;color:#666">No hay lotes validados con estos filtros.</td></tr>';
+        return;
+      }
+      resBody.innerHTML = lastListado.map((r, idx) => {
+        const habTxt = r.cod_hab > 0
+          ? (r.cod_hab + (r.nombre_hab ? ' · ' + r.nombre_hab : ''))
+          : (r.nombre_hab || r.zona_key || 'Sin código');
+        const badgeCls = r.tipo === 'PROYECTADO' ? 'lote-badge proy' : 'lote-badge rehab';
+        return '<tr>' +
+          '<td>' + esc(habTxt) + (r.distrito ? '<div style="font-size:10.5px;color:#666">' + esc(r.distrito) + '</div>' : '') + '</td>' +
+          '<td><strong>' + esc(r.mz || '—') + '</strong></td>' +
+          '<td><strong>' + esc(r.lt || '—') + '</strong></td>' +
+          '<td><span class="' + badgeCls + '">' + esc(r.tipo) + '</span></td>' +
+          '<td>' + esc(r.responsable || '—') + '</td>' +
+          '<td>' + esc(r.observacion || '—') + '</td>' +
+          '<td style="white-space:nowrap">' + esc(fmtDate(r.validado_en)) + '</td>' +
+          '<td style="white-space:nowrap">' +
+            '<button type="button" class="mini-btn go" data-loc="' + idx + '">Ubicar</button> ' +
+            '<button type="button" class="mini-btn del" data-del="' + idx + '">Quitar</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+
+      resBody.querySelectorAll('button[data-loc]').forEach(btn => {
+        btn.onclick = () => locateLotOnMap(lastListado[Number(btn.dataset.loc)]);
+      });
+      resBody.querySelectorAll('button[data-del]').forEach(btn => {
+        btn.onclick = async () => {
+          const r = lastListado[Number(btn.dataset.del)];
+          btn.disabled = true;
+          try {
+            await saveValidacion({
+              cod_hab: r.cod_hab, zona_key: r.zona_key, mz: r.mz, lt: r.lt, tipo: ''
+            });
+            await loadResultadosModal();
+          } catch (err) {
+            btn.disabled = false;
+            setStatus('Error al quitar validación: ' + err.message, true);
+          }
+        };
+      });
+    } catch (err) {
+      resBody.innerHTML = '<tr><td colspan="8" style="padding:14px;color:#a11">Error al cargar resultados: ' +
+        esc(err.message) + '</td></tr>';
+    }
+  }
+
+  function openModal() {
+    modalEl.classList.add('open');
+    loadResultadosModal();
+  }
+  function closeModal() {
+    modalEl.classList.remove('open');
+  }
+  function exportResultadosCsv() {
+    if (!lastListado.length) return;
+    const cols = ['cod_hab', 'nombre_hab', 'distrito', 'mz', 'lt', 'tipo', 'responsable', 'observacion', 'validado_en'];
+    const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [cols.join(',')].concat(
+      lastListado.map(r => cols.map(c => csvCell(r[c])).join(','))
+    );
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'validacion_lotes_' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  document.getElementById('btnVerResultadosHeader').addEventListener('click', openModal);
+  document.getElementById('btnVerResultadosSidebar').addEventListener('click', openModal);
+  document.getElementById('btnCerrarModal').addEventListener('click', closeModal);
+  modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalEl.classList.contains('open')) closeModal(); });
+  document.getElementById('btnRefrescarRes').addEventListener('click', loadResultadosModal);
+  document.getElementById('btnExportarCsv').addEventListener('click', exportResultadosCsv);
+  filtroTipoEl.addEventListener('change', loadResultadosModal);
+  let busqTimer = null;
+  filtroBusqEl.addEventListener('input', () => {
+    clearTimeout(busqTimer);
+    busqTimer = setTimeout(loadResultadosModal, 250);
+  });
+
   // Capas visibles al iniciar: frentes (de base) y conexiones de agua y alcantarillado (Lima)
   layers.frentes.addTo(map);
   layers.cnx_ap.addTo(map);
   layers.cnx_alc.addTo(map);
-  Promise.all([ensureLoaded('frentes'), ensureLoaded('cnx_ap'), ensureLoaded('cnx_alc')]).then(() => {
+  Promise.all([
+    ensureLoaded('frentes'),
+    ensureLoaded('cnx_ap'),
+    ensureLoaded('cnx_alc'),
+    loadAllValidaciones().catch(() => {})
+  ]).then(() => {
     const g = L.featureGroup([layers.frentes, layers.cnx_ap, layers.cnx_alc]);
     if (g.getBounds().isValid()) map.fitBounds(g.getBounds(), { padding: [25, 25], maxZoom: 15 });
   });
+  refreshResumenValidacion();
 </script>
 </body>
 </html>
