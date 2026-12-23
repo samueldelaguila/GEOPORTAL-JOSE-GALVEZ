@@ -11,6 +11,10 @@ dist/
 /capas/
 /respaldos/
 
+# Documentacion: solo README.md se versiona
+*.md
+!README.md
+
 # Archivos internos/sensibles del proyecto
 CREDENCIALES*.md
 FICHA_PROYECTO.md
