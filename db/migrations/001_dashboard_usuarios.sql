@@ -1,11 +1,11 @@
 -- 001_dashboard_usuarios.sql
 -- RPC para dashboard de usuarios (clientes) AP/ALC.
--- Devuelve GeoJSON con campos de identificaci?n y clasificaci?n de estado.
+-- Devuelve GeoJSON con campos de identificacion y clasificacion de estado.
 -- Ejecutar en Supabase (SQL editor) o por psql.
 
 create or replace function public.geoportal_usuarios(
   p_servicio text default 'AP',        -- 'AP' | 'ALC' | 'AMBOS'
-  p_estado   text default 'TODOS',     -- 'PROYECTADO' | 'REHABILITADO' | 'MEJORADO' | 'TODOS'
+  p_estado   text default 'TODOS',     -- 'PROYECTADO' | 'REHABILITADO' | 'TODOS'
   p_distrito text default 'TODOS',
   p_busqueda text default ''
 )
@@ -34,13 +34,16 @@ begin
             'asentamiento', g."nombre_ah",
             'distrito', g."distrito",
             'estado', case
-              when coalesce(g."ap_1",'') ilike '%REHAB%' or coalesce(g."ap_12_13",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%' then 'REHABILITADO'
-              when coalesce(g."obs",'') ilike '%MEJOR%' or coalesce(g."ap_1",'') ilike '%MEJOR%' then 'MEJORADO_A_MEJORAR'
-              when coalesce(g."ap_1",'') ilike '%PROYECT%' or coalesce(g."ap_12_13",'') ilike '%PROYECT%' or coalesce(g."obs",'') ilike '%PROYECT%' then 'PROYECTADO'
-              when coalesce(g."ap_1",'') ilike '%EXIST%' then 'EXISTENTE'
+              when coalesce(g."ap_1",'') ilike '%REHAB%' then 'REHABILITADO'
+              when coalesce(g."ap_1",'') ilike '%PROYECT%' then 'PROYECTADO'
               else 'OTRO'
             end,
             'detalle_estado', coalesce(nullif(g."ap_1",''), nullif(g."ap_12_13",''), nullif(g."obs",''), ''),
+            'tipo_conexion', case
+              when upper(coalesce(trim(g."tipo_cnx"),'')) like '%CONDOM%' then 'CONDOMINIAL'
+              when upper(coalesce(trim(g."tipo_cnx"),'')) like '%CONVEN%' then 'CONVENCIONAL'
+              else 'SIN DATO'
+            end,
             'ejecutado', g."ejecutado",
             'apto', g."apto",
             'habitado', g."habitado"
@@ -49,7 +52,7 @@ begin
       )
       from public."CnxDomAp" g
       where g."geom" is not null
-        and (p_distrito = 'TODOS' or coalesce(g."distrito",'SIN DISTRITO') = p_distrito)
+        and (p_distrito = 'TODOS' or g."distrito" = p_distrito)
         and (
           v_busqueda = ''
           or coalesce(g."nombre_ben",'') ilike '%'||v_busqueda||'%'
@@ -60,20 +63,14 @@ begin
         )
         and (
           p_estado = 'TODOS'
-          or (p_estado = 'REHABILITADO' and (coalesce(g."ap_1",'') ilike '%REHAB%' or coalesce(g."ap_12_13",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%'))
-          or (p_estado = 'MEJORADO' and (coalesce(g."obs",'') ilike '%MEJOR%' or coalesce(g."ap_1",'') ilike '%MEJOR%') and not (coalesce(g."ap_1",'') ilike '%REHAB%' or coalesce(g."ap_12_13",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%'))
-          or (p_estado = 'PROYECTADO' and (coalesce(g."ap_1",'') ilike '%PROYECT%' or coalesce(g."ap_12_13",'') ilike '%PROYECT%' or coalesce(g."obs",'') ilike '%PROYECT%') and not (coalesce(g."ap_1",'') ilike '%REHAB%' or coalesce(g."ap_12_13",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%MEJOR%' or coalesce(g."ap_1",'') ilike '%MEJOR%'))
+          or (p_estado = 'REHABILITADO' and coalesce(g."ap_1",'') ilike '%REHAB%')
+          or (p_estado = 'PROYECTADO' and coalesce(g."ap_1",'') ilike '%PROYECT%')
         )
-        -- por defecto mostrar foco del usuario: proyectado/rehabilitado/mejorado cuando TODOS
+        -- por defecto mostrar foco del usuario: proyectado/rehabilitado (segun ap_1)
         and (
           p_estado <> 'TODOS'
           or coalesce(g."ap_1",'') ilike '%PROYECT%'
-          or coalesce(g."ap_12_13",'') ilike '%PROYECT%'
           or coalesce(g."ap_1",'') ilike '%REHAB%'
-          or coalesce(g."ap_12_13",'') ilike '%REHAB%'
-          or coalesce(g."obs",'') ilike '%REHAB%'
-          or coalesce(g."obs",'') ilike '%MEJOR%'
-          or coalesce(g."ap_1",'') ilike '%MEJOR%'
         )
     ), '[]'::jsonb);
   end if;
@@ -94,13 +91,16 @@ begin
             'asentamiento', g."nombre_ah",
             'distrito', g."distrito",
             'estado', case
-              when coalesce(g."alc_12",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%' or coalesce(g."obs_1",'') ilike '%REHAB%' then 'REHABILITADO'
-              when coalesce(g."obs",'') ilike '%MEJOR%' or coalesce(g."alc_12",'') ilike '%MEJOR%' then 'MEJORADO_A_MEJORAR'
-              when coalesce(g."alc_12",'') ilike '%PROYECT%' or coalesce(g."obs",'') ilike '%PROYECT%' then 'PROYECTADO'
-              when coalesce(g."alc_12",'') ilike '%EXIST%' then 'EXISTENTE'
+              when coalesce(g."alc_12",'') ilike '%REHAB%' then 'REHABILITADO'
+              when coalesce(g."alc_12",'') ilike '%PROYECT%' then 'PROYECTADO'
               else 'OTRO'
             end,
             'detalle_estado', coalesce(nullif(g."alc_12",''), nullif(g."obs",''), nullif(g."obs_1",''), ''),
+            'tipo_conexion', case
+              when upper(coalesce(trim(g."tipo_cnx"),'')) like '%CONDOM%' then 'CONDOMINIAL'
+              when upper(coalesce(trim(g."tipo_cnx"),'')) like '%CONVEN%' then 'CONVENCIONAL'
+              else 'SIN DATO'
+            end,
             'ejecutado', g."ejecutado",
             'apto', g."apto",
             'habitado', g."habitado"
@@ -109,7 +109,7 @@ begin
       )
       from public."CnxDomAlc" g
       where g."geom" is not null
-        and (p_distrito = 'TODOS' or coalesce(g."distrito",'SIN DISTRITO') = p_distrito)
+        and (p_distrito = 'TODOS' or g."distrito" = p_distrito)
         and (
           v_busqueda = ''
           or coalesce(g."nombre_ben",'') ilike '%'||v_busqueda||'%'
@@ -120,19 +120,13 @@ begin
         )
         and (
           p_estado = 'TODOS'
-          or (p_estado = 'REHABILITADO' and (coalesce(g."alc_12",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%' or coalesce(g."obs_1",'') ilike '%REHAB%'))
-          or (p_estado = 'MEJORADO' and (coalesce(g."obs",'') ilike '%MEJOR%' or coalesce(g."alc_12",'') ilike '%MEJOR%') and not (coalesce(g."alc_12",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%' or coalesce(g."obs_1",'') ilike '%REHAB%'))
-          or (p_estado = 'PROYECTADO' and (coalesce(g."alc_12",'') ilike '%PROYECT%' or coalesce(g."obs",'') ilike '%PROYECT%') and not (coalesce(g."alc_12",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%REHAB%' or coalesce(g."obs_1",'') ilike '%REHAB%' or coalesce(g."obs",'') ilike '%MEJOR%' or coalesce(g."alc_12",'') ilike '%MEJOR%'))
+          or (p_estado = 'REHABILITADO' and coalesce(g."alc_12",'') ilike '%REHAB%')
+          or (p_estado = 'PROYECTADO' and coalesce(g."alc_12",'') ilike '%PROYECT%')
         )
         and (
           p_estado <> 'TODOS'
           or coalesce(g."alc_12",'') ilike '%PROYECT%'
           or coalesce(g."alc_12",'') ilike '%REHAB%'
-          or coalesce(g."alc_12",'') ilike '%MEJOR%'
-          or coalesce(g."obs",'') ilike '%REHAB%'
-          or coalesce(g."obs_1",'') ilike '%REHAB%'
-          or coalesce(g."obs",'') ilike '%MEJOR%'
-          or coalesce(g."obs",'') ilike '%PROYECT%'
         )
     ), '[]'::jsonb);
   end if;
@@ -141,7 +135,7 @@ begin
 end;
 $fn$;
 
--- Resumen para tarjetas/filtros del dashboard (liviano, sin geometr?a)
+-- Resumen para tarjetas/filtros del dashboard (liviano, sin geometria)
 create or replace function public.geoportal_usuarios_resumen()
 returns jsonb
 language sql
@@ -151,12 +145,10 @@ as $$
   with ap as (
     select
       'AP'::text as servicio,
-      coalesce(nullif(distrito,''),'SIN DISTRITO') as distrito,
+      nullif(trim(distrito),'') as distrito,
       case
-        when coalesce("ap_1",'') ilike '%REHAB%' or coalesce("ap_12_13",'') ilike '%REHAB%' or coalesce("obs",'') ilike '%REHAB%' then 'REHABILITADO'
-        when coalesce("obs",'') ilike '%MEJOR%' or coalesce("ap_1",'') ilike '%MEJOR%' then 'MEJORADO_A_MEJORAR'
-        when coalesce("ap_1",'') ilike '%PROYECT%' or coalesce("ap_12_13",'') ilike '%PROYECT%' or coalesce("obs",'') ilike '%PROYECT%' then 'PROYECTADO'
-        when coalesce("ap_1",'') ilike '%EXIST%' then 'EXISTENTE'
+        when coalesce("ap_1",'') ilike '%REHAB%' then 'REHABILITADO'
+        when coalesce("ap_1",'') ilike '%PROYECT%' then 'PROYECTADO'
         else 'OTRO'
       end as estado
     from public."CnxDomAp"
@@ -164,12 +156,10 @@ as $$
   alc as (
     select
       'ALC'::text as servicio,
-      coalesce(nullif(distrito,''),'SIN DISTRITO') as distrito,
+      nullif(trim(distrito),'') as distrito,
       case
-        when coalesce("alc_12",'') ilike '%REHAB%' or coalesce("obs",'') ilike '%REHAB%' or coalesce("obs_1",'') ilike '%REHAB%' then 'REHABILITADO'
-        when coalesce("obs",'') ilike '%MEJOR%' or coalesce("alc_12",'') ilike '%MEJOR%' then 'MEJORADO_A_MEJORAR'
-        when coalesce("alc_12",'') ilike '%PROYECT%' or coalesce("obs",'') ilike '%PROYECT%' then 'PROYECTADO'
-        when coalesce("alc_12",'') ilike '%EXIST%' then 'EXISTENTE'
+        when coalesce("alc_12",'') ilike '%REHAB%' then 'REHABILITADO'
+        when coalesce("alc_12",'') ilike '%PROYECT%' then 'PROYECTADO'
         else 'OTRO'
       end as estado
     from public."CnxDomAlc"

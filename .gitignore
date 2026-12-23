@@ -34,3 +34,7 @@ Thumbs.db
 *.xml
 *.geojson
 *.gpkg
+
+# Locks temporales (QGIS/shapefiles)
+*.sr.lock
+*.lock

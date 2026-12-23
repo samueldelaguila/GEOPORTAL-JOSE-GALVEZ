@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Geoportal - conexiones domiciliarias</title>
+  <title>GEOPORTAL - CONEXIONES DOMICILIARIAS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -22,34 +22,66 @@
     .item { margin: 3px 0; }
     .note { color: #666; line-height: 1.4; }
     .leaflet-container { font-size: 12px; }
+    .hab-label {
+      background: transparent;
+      border: 0;
+      color: #111;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 0;
+      box-shadow: none;
+      pointer-events: none;
+      /* Mascara (halo blanco) para legibilidad sobre imagen satelital, sin recuadro */
+      -webkit-text-stroke: 2.5px rgba(255, 255, 255, 0.95);
+      paint-order: stroke fill;
+      text-shadow:
+        -1px -1px 1px rgba(255, 255, 255, 0.95),
+         1px -1px 1px rgba(255, 255, 255, 0.95),
+        -1px  1px 1px rgba(255, 255, 255, 0.95),
+         1px  1px 1px rgba(255, 255, 255, 0.95);
+    }
+    .frente-label {
+      background: transparent;
+      border: 0;
+      color: #9e1b1b;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 0;
+      box-shadow: none;
+      pointer-events: none;
+      -webkit-text-stroke: 3px rgba(255, 255, 255, 0.98);
+      paint-order: stroke fill;
+      text-shadow:
+        -1px -1px 1.5px rgba(255, 255, 255, 0.98),
+         1px -1px 1.5px rgba(255, 255, 255, 0.98),
+        -1px  1px 1.5px rgba(255, 255, 255, 0.98),
+         1px  1px 1.5px rgba(255, 255, 255, 0.98);
+    }
     @media (max-width: 800px) { #legend { display: none; } }
   </style>
 </head>
 <body>
 <div id="layout">
   <header>
-    <h1>Geoportal - conexiones domiciliarias</h1>
+    <h1>GEOPORTAL - CONEXIONES DOMICILIARIAS</h1>
     <button id="zoomLima">Zoom a las capas</button>
+    <label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer">
+      <input type="checkbox" id="habLabelsToggle" checked> Etiquetas de código (zoom ≥ 16)
+    </label>
   </header>
   <div id="status">Iniciando...</div>
   <div id="main">
     <div id="map"></div>
     <aside id="legend">
       <h2>Simbología</h2>
-      <h3>Conexiones domiciliarias (rehabilitación / mejora)</h3>
-      <div class="item"><span class="swatch" style="background:#2b8cbe"></span>Agua potable (AP)</div>
-      <div class="item"><span class="swatch" style="background:#31a354"></span>Alcantarillado (ALC) - a rehabilitar</div>
-      <div class="item"><span class="swatch" style="background:#fdae6b"></span>Alcantarillado (ALC) - mejorado / a mejorar</div>
-      <h3>Estructuras (según ficha)</h3>
-      <div class="item"><span class="swatch" style="background:#d73027"></span>Severo</div>
-      <div class="item"><span class="swatch" style="background:#fdae61"></span>Moderada</div>
-      <div class="item"><span class="swatch" style="background:#fee08b"></span>Despreciable</div>
-      <div class="item"><span class="swatch" style="background:#91bfdb"></span>Sin clasificación</div>
-      <h3>Habilitaciones (por distrito)</h3>
-      <div class="item"><span class="swatch" style="background:#7b3294"></span>Villa María del Triunfo</div>
-      <div class="item"><span class="swatch" style="background:#c2a5cf"></span>Pachacamac</div>
-      <div class="item"><span class="swatch" style="background:#a6dba0"></span>Lurín</div>
-      <p class="note">Base satelital: Esri World Imagery. Las capas se consultan en tiempo real a Supabase mediante REST/RPC; no se descargan shapefiles ni GeoJSON al equipo.</p>
+      <h3>Conexiones domiciliarias (rehabilitadas y proyectadas)</h3>
+      <div class="item"><span class="swatch" style="background:#2171b5"></span>AP - rehabilitada</div>
+      <div class="item"><span class="swatch" style="background:#9ecae1"></span>AP - proyectada</div>
+      <div class="item"><span class="swatch" style="background:#238b45"></span>ALC - rehabilitada</div>
+      <div class="item"><span class="swatch" style="background:#a1d99b"></span>ALC - proyectada</div>
+      <h3>Frentes</h3>
+      <div class="item"><span class="swatch" style="background:transparent;border:2px dashed #b30000"></span>Delimitación</div>
+      <p class="note" id="baseActual">Base: Google Earth</p>
     </aside>
   </div>
 </div>
@@ -59,12 +91,24 @@
   const SUPABASE_URL = 'https://lshyffpgnepbzaujxhjr.supabase.co';
   const PUBLISHABLE_KEY = 'sb_publishable_limdWru6IEGC8dEwYOP2MQ_K2rshj7u';
   const RPC_URL = SUPABASE_URL + '/rest/v1/rpc/geoportal_layer';
+  const HAB_LABEL_MIN_ZOOM = 16; // mascara por escala: sin etiquetas en la vista general
+  let habLabelsEnabled = true;
 
-  const map = L.map('map').setView([-12.25, -76.90], 12);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19,
-    attribution: 'Imágenes &copy; Esri, Maxar, Earthstar Geographics, USDA, USGS'
-  }).addTo(map);
+  const map = L.map('map', { preferCanvas: true }).setView([-12.25, -76.90], 12);
+  const baseMaps = {
+    'Google Earth': L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+      maxZoom: 20,
+      attribution: 'Imágenes © Google'
+    }),
+    'OpenStreetMap': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    })
+  };
+  baseMaps['Google Earth'].addTo(map);
+  map.on('baselayerchange', (e) => {
+    document.getElementById('baseActual').textContent = 'Base: ' + e.name;
+  });
 
   const statusEl = document.getElementById('status');
   function setStatus(msg, isError) {
@@ -79,7 +123,7 @@
   }
   function fmt(v) {
     if (v == null || v === '' || v === '-') return null;
-    if (typeof v === 'number') return Number(v.toLocaleString('es-PE', { maximumFractionDigits: 2 }));
+    if (typeof v === 'number') return v.toLocaleString('es-PE', { maximumFractionDigits: 2 });
     return String(v);
   }
   function popup(fields) {
@@ -88,62 +132,219 @@
       let html = '<table>';
       for (const [label, key] of fields) {
         const v = fmt(p[key]);
-        if (v !== null) html += '<tr><th style="text-align:left;padding-right:8px">' + esc(label) +
-          '</th><td>' + esc(String(v).slice(0, 160)) + '</td></tr>';
+        html += rowHtml(label, v == null ? '—' : String(v).slice(0, 160));
       }
-      layer.bindPopup(html + '</table>', { maxWidth: 320 });
+      layer.bindPopup(html + '</table>', { maxWidth: 360 });
     };
+  }
+
+  // Avance y detalle de lotes calculados en Supabase/PostGIS
+  // (db/migrations/002_habilitaciones_avance.sql y 003_habilitaciones_lotes.sql)
+  const RPC_HEADERS = {
+    'apikey': PUBLISHABLE_KEY,
+    'Authorization': 'Bearer ' + PUBLISHABLE_KEY,
+    'Content-Type': 'application/json'
+  };
+  const avanceByCod = new Map();
+  const lotesByCod = new Map();
+  let avanceState = 'pending';
+
+  async function rpc(name, body) {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+      method: 'POST', headers: RPC_HEADERS, body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' - ' + (await res.text()).slice(0, 160));
+    return res.json();
+  }
+  async function loadAvance() {
+    if (avanceState !== 'pending') return;
+    const rows = await rpc('geoportal_habilitaciones_resumen', { p_solo_rehab: false });
+    avanceByCod.clear();
+    for (const r of rows) avanceByCod.set(Number(r.cod_hab), r);
+    avanceState = 'loaded';
+  }
+  async function loadLotes(cod) {
+    if (lotesByCod.has(cod)) return lotesByCod.get(cod);
+    const rows = await rpc('geoportal_habilitaciones_lotes', { p_cod_hab: cod, p_solo_rehab: false });
+    lotesByCod.set(cod, rows);
+    return rows;
+  }
+
+  function rowHtml(label, value) {
+    return '<tr><th style="text-align:left;padding-right:8px">' + esc(label) + '</th><td>' + esc(String(value)) + '</td></tr>';
+  }
+  function pctStr(v) { return v == null ? 'â€”' : Number(v).toFixed(1) + '%'; }
+  function barHtml(pct) {
+    const w = pct == null ? 0 : Math.max(0, Math.min(100, Number(pct)));
+    return '<div style="height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:6px 0">' +
+      '<div style="height:100%;width:' + w.toFixed(1) + '%;background:#2b8cbe"></div></div>';
+  }
+  function lotesHtml(lotes, filtro) {
+    const lista = filtro === 'ejec' ? lotes.filter(l => l.estado === 'EJECUTADO')
+      : filtro === 'pend' ? lotes.filter(l => l.estado === 'PENDIENTE') : lotes;
+    const ejec = lotes.filter(l => l.estado === 'EJECUTADO').length;
+    const pend = lotes.length - ejec;
+    let html = '<div style="margin:8px 0 4px;display:flex;gap:4px;flex-wrap:wrap">' +
+      '<button type="button" data-filtro="todos" style="font-size:11px;padding:2px 6px;cursor:pointer" class="' +
+      (filtro === 'todos' ? 'act' : '') + '">Todos (' + lotes.length + ')</button>' +
+      '<button type="button" data-filtro="ejec" style="font-size:11px;padding:2px 6px;cursor:pointer" class="' +
+      (filtro === 'ejec' ? 'act' : '') + '">Ejecutados (' + ejec + ')</button>' +
+      '<button type="button" data-filtro="pend" style="font-size:11px;padding:2px 6px;cursor:pointer" class="' +
+      (filtro === 'pend' ? 'act' : '') + '">Pendientes (' + pend + ')</button>' +
+      '</div>';
+    html += '<div style="max-height:260px;overflow:auto;border:1px solid #ddd">';
+    html += '<table style="border-collapse:collapse;width:100%;font-size:11px">';
+    html += '<thead><tr style="background:#f3f6f8"><th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Mz</th>' +
+      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Lt</th>' +
+      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">Estado</th>' +
+      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">AP</th>' +
+      '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid #ddd">ALC</th></tr></thead><tbody>';
+    if (!lista.length) html += '<tr><td colspan="5" style="padding:6px;color:#666">Sin lotes en este filtro</td></tr>';
+    for (const l of lista) {
+      const done = l.estado === 'EJECUTADO';
+      const color = done ? (l.parcial ? '#b8860b' : '#1b7f3a') : '#a11';
+      const label = done ? (l.parcial ? 'EJEC. PARCIAL' : 'EJECUTADO') : 'PENDIENTE';
+      html += '<tr style="border-bottom:1px solid #eee">' +
+        '<td style="padding:3px 6px">' + esc(fmt(l.mz)) + '</td>' +
+        '<td style="padding:3px 6px">' + esc(fmt(l.lt)) + '</td>' +
+        '<td style="padding:3px 6px;color:' + color + ';font-weight:600">' + label + '</td>' +
+        '<td style="padding:3px 6px">' + esc(fmt(l.ap_ejecutado) || 'â€”') + '</td>' +
+        '<td style="padding:3px 6px">' + esc(fmt(l.alc_ejecutado) || 'â€”') + '</td></tr>';
+    }
+    html += '</tbody></table></div>';
+    return html;
+  }
+  function habPopup(feature, layer) {
+    const p = feature.properties || {};
+    const cod = Number(p.cod_hab);
+    let filtro = 'todos';
+    let openSeq = 0;
+
+    function renderLotes(box, lotes) {
+      box.innerHTML = lotesHtml(lotes, filtro);
+      box.querySelectorAll('button[data-filtro]').forEach(btn => {
+        btn.style.fontWeight = btn.dataset.filtro === filtro ? '700' : '400';
+        btn.style.background = btn.dataset.filtro === filtro ? '#dbeaf3' : '#fff';
+        btn.style.border = '1px solid #bbb';
+        btn.onclick = () => { filtro = btn.dataset.filtro; renderLotes(box, lotes); };
+      });
+    }
+
+    layer.on('popupopen', async () => {
+      const seq = ++openSeq;
+      const el = layer.getPopup().getElement();
+      if (!el) return;
+      const box = el.querySelector('.hab-lotes');
+      if (!box) return;
+      try {
+        const lotes = await loadLotes(cod);
+        if (seq !== openSeq || !layer.getPopup().isOpen()) return;
+        renderLotes(box, lotes);
+      } catch (err) {
+        if (seq === openSeq) box.innerHTML = '<div style="color:#a11;font-size:11px;margin-top:6px">No se pudo cargar el detalle de lotes: ' +
+          esc(err.message) + '. Aplica db/migrations/003_habilitaciones_lotes.sql</div>';
+      }
+    });
+
+    // El avance y el listado se leen de PostGIS (se actualizan al recargar la capa)
+    layer.bindPopup(function () {
+      const a = avanceByCod.get(cod);
+      let html = '<table>';
+      html += rowHtml('Código de habilitación', fmt(p.cod_hab));
+      html += rowHtml('Nombre', fmt(p.name));
+      html += rowHtml('Lotes del visado', fmt(p.tot_lt));
+      html += rowHtml('Viviendas', fmt(p.num_vis));
+      html += rowHtml('Área (m²)', fmt(p.area_m2));
+      html += rowHtml('Conexiones (registro)', fmt(p.con_cnx));
+      html += '</table>';
+      html += '<hr style="border:0;border-top:1px solid #ddd;margin:8px 0">';
+      if (!a) {
+        html += '<div style="color:#a11;font-size:11px">Avance no disponible. Aplica <code>db/migrations/002_habilitaciones_avance.sql</code> en Supabase y recarga.</div>';
+        return html;
+      }
+      html += '<div><strong>Avance de ejecución</strong></div>';
+      html += barHtml(a.pct_avance);
+      html += '<table>';
+      html += rowHtml('Lotes (Mz/Lt) del visado', fmt(a.lotes_total));
+      html += rowHtml('Lotes ejecutados', fmt(a.lotes_ejecutados) + ' (' + pctStr(a.pct_avance) + ')');
+      html += rowHtml('Lotes pendientes', fmt(a.lotes_pendientes) + ' (' +
+        pctStr(a.pct_avance == null ? null : 100 - Number(a.pct_avance)) + ')');
+      html += rowHtml('AP ejecutadas', fmt(a.ap_ejecutados) + ' / ' + fmt(a.ap_total) + ' (' + pctStr(a.pct_ap) + ')');
+      html += rowHtml('ALC ejecutadas', fmt(a.alc_ejecutados) + ' / ' + fmt(a.alc_total) + ' (' + pctStr(a.pct_alc) + ')');
+      html += rowHtml('Conexiones ejecutadas', fmt(a.cnx_ejecutadas) + ' / ' + fmt(a.cnx_total) + ' (' + pctStr(a.pct_cnx) + ')');
+      html += '</table>';
+      html += '<div class="hab-lotes" style="margin-top:8px">Cargando lotes...</div>';
+      return html;
+    }, { maxWidth: 460, maxHeight: 560 });
+  }
+
+  function cnxPopup(feature, layer) {
+    const p = feature.properties || {};
+    const rehab = p.estado === 'REHABILITADO';
+    const fields = rehab
+      ? [['Estado', 'estado'], ['Mz', 'mz'], ['Lt', 'lt'], ['Distrito', 'distrito'], ['Ejecutado', 'ejecutado']]
+      : [['Estado', 'estado'], ['Mz', 'mz'], ['Lt', 'lt'], ['Asentamiento', 'nombre_ah'],
+         ['Distrito', 'distrito'], ['Tipo', 'tipo_cnx'], ['Ejecutado', 'ejecutado'], ['Apto', 'apto'], ['Habitado', 'habitado']];
+    let html = '<table>';
+    for (const [label, key] of fields) {
+      const v = fmt(p[key]);
+      html += rowHtml(label, v == null ? '—' : String(v).slice(0, 160));
+    }
+    layer.bindPopup(html + '</table>', { maxWidth: 360 });
   }
 
   const defs = [
     {
-      key: 'cnx_ap', label: 'AP - rehabilitación/mejora',
-      style: () => ({ color: '#08306b', weight: 1, fillColor: '#2b8cbe', fillOpacity: 0.55 }),
-      popup: popup([['Gid', 'gid'], ['Mz', 'mz'], ['Lt', 'lt'], ['Asentamiento', 'nombre_ah'],
-        ['Distrito', 'distrito'], ['AP', 'ap_1'], ['ALC (reg. AP)', 'alc_1'],
-        ['AP 2012-13', 'ap_12_13'], ['ALC 2012-13', 'alc_12'], ['Tipo', 'tipo_cnx'],
-        ['Ejecutado', 'ejecutado'], ['Apto', 'apto'], ['Habitado', 'habitado']])
+      key: 'frentes', label: 'Frentes',
+      // Delimitacion visible sin relleno (no tapa conexiones ni intercepta clics)
+      style: () => ({
+        color: '#b30000', weight: 2, opacity: 0.95, dashArray: '6,4',
+        fillColor: '#e34a33', fillOpacity: 0, interactive: false
+      }),
+      bindLabel: (feature, layer) => {
+        const p = feature.properties || {};
+        const num = (fmt(p.nombre) || '').replace(/^\s*frente\s*/i, '').trim() || fmt(p.objectid) || '';
+        if (!num) return;
+        layer.bindTooltip(esc(num), {
+          permanent: true, direction: 'center', className: 'frente-label', interactive: false
+        });
+        layer.on('add', () => layer.openTooltip());
+      }
     },
     {
-      key: 'cnx_alc', label: 'ALC - rehabilitación/mejora',
+      key: 'cnx_ap', label: 'AP - rehabilitadas / proyectadas',
       style: (f) => {
-        const p = f.properties || {};
-        const mejora = p.obs === 'MEJORADO' || p.alc_12 === 'A MEJORAR';
-        return mejora
-          ? { color: '#e6550d', weight: 1, fillColor: '#fdae6b', fillOpacity: 0.6 }
-          : { color: '#006d2c', weight: 1, fillColor: '#31a354', fillOpacity: 0.55 };
+        const rehab = (f.properties || {}).estado === 'REHABILITADO';
+        return {
+          color: rehab ? '#08306b' : '#6baed6', weight: rehab ? 1 : 0.5,
+          fillColor: rehab ? '#2171b5' : '#9ecae1', fillOpacity: rehab ? 0.7 : 0.45
+        };
       },
-      popup: popup([['Gid', 'gid'], ['Mz', 'mz'], ['Lt', 'lt'], ['Asentamiento', 'nombre_ah'],
-        ['Distrito', 'distrito'], ['ALC 2012-13', 'alc_12'], ['Obs', 'obs'], ['Obs 1', 'obs_1'],
-        ['Tipo', 'tipo_cnx'], ['Ejecutado', 'ejecutado'], ['Apto', 'apto'], ['Habitado', 'habitado']])
+      popup: cnxPopup
     },
     {
-      key: 'estructuras', label: 'Estructuras',
+      key: 'cnx_alc', label: 'ALC - rehabilitadas / proyectadas',
       style: (f) => {
-        const k = (f.properties.kml_folder || '').toLowerCase();
-        let c = '#91bfdb';
-        if (k === 'severo') c = '#d73027';
-        else if (k === 'moderada') c = '#fdae61';
-        else if (k === 'despreciable') c = '#fee08b';
-        return { color: '#333', weight: 1, fillColor: c, fillOpacity: 0.85 };
+        const rehab = (f.properties || {}).estado === 'REHABILITADO';
+        return {
+          color: rehab ? '#00441b' : '#74c476', weight: rehab ? 1 : 0.5,
+          fillColor: rehab ? '#238b45' : '#a1d99b', fillOpacity: rehab ? 0.7 : 0.45
+        };
       },
-      popup: popup([['Nombre', 'nombre'], ['Descripción', 'name'], ['Clasificación', 'kml_folder'],
-        ['Semáforo', 'semaforo'], ['Tipo de trabajo', 'tipo_trab'], ['Área (m²)', 'area'],
-        ['NC (m)', 'nc_m'], ['Calicata', 'calicata']])
+      popup: cnxPopup
     },
     {
-      key: 'habilitaciones', label: 'Habilitaciones',
-      style: (f) => {
-        const d = (f.properties.distrito || '').toUpperCase();
-        let c = '#999999';
-        if (d.includes('VILLA MARIA')) c = '#7b3294';
-        else if (d.includes('PACHACAMAC')) c = '#c2a5cf';
-        else if (d.includes('LURIN')) c = '#a6dba0';
-        return { color: '#4a4a4a', weight: 1, fillColor: c, fillOpacity: 0.45 };
-      },
-      popup: popup([['Nombre', 'name'], ['Código', 'cod_hab'], ['Distrito', 'distrito'],
-        ['Lotes', 'tot_lt'], ['Viviendas', 'num_vis'], ['Avance (%)', 'avance'],
-        ['Área (m²)', 'area_m2'], ['Conexiones', 'con_cnx']])
+      key: 'habilitaciones', label: 'Habilitaciones (Visados)',
+      style: () => ({ color: '#4a4a4a', weight: 1, fillColor: '#bdbdbd', fillOpacity: 0.45 }),
+      popup: habPopup,
+      // Etiqueta permanente con el codigo de habilitacion sobre cada visado
+      bindLabel: (feature, layer) => {
+        const cod = fmt((feature.properties || {}).cod_hab);
+        if (cod == null) return;
+        layer.bindTooltip(esc(cod), {
+          permanent: true, direction: 'center', className: 'hab-label', interactive: false
+        });
+      }
     }
   ];
 
@@ -151,11 +352,44 @@
   const state = {};
   const overlays = {};
   defs.forEach(d => {
-    layers[d.key] = L.geoJSON(null, { style: d.style, onEachFeature: d.popup });
+    layers[d.key] = L.geoJSON(null, {
+      style: d.style,
+      onEachFeature: (feature, layer) => {
+        if (d.popup) d.popup(feature, layer);
+        if (d.bindLabel) d.bindLabel(feature, layer);
+      }
+    });
     overlays[d.label] = layers[d.key];
     state[d.key] = { loaded: false, loading: false };
   });
-  L.control.layers(null, overlays, { collapsed: false }).addTo(map);
+  L.control.layers(baseMaps, overlays, { collapsed: false }).addTo(map);
+
+  // Mascara de etiquetas de habilitacion: solo desde HAB_LABEL_MIN_ZOOM y
+  // descartando las que se solaparian (evita saturar la vista principal).
+  function updateHabLabels() {
+    const hab = layers.habilitaciones;
+    const activas = habLabelsEnabled && map.hasLayer(hab) && map.getZoom() >= HAB_LABEL_MIN_ZOOM;
+    const vista = map.getBounds();
+    const placed = [];
+    const subcapas = hab.getLayers()
+      .filter(l => l.feature && l.getBounds().intersects(vista))
+      .sort((a, b) => (Number((b.feature.properties || {}).area_m2) || 0) -
+                      (Number((a.feature.properties || {}).area_m2) || 0));
+    for (const l of subcapas) {
+      if (!activas) { l.closeTooltip(); continue; }
+      const cod = fmt((l.feature.properties || {}).cod_hab);
+      if (cod == null) continue;
+      const pt = map.latLngToContainerPoint(l.getCenter());
+      const w = 8 + String(cod).length * 8;
+      const box = { left: pt.x - w / 2 - 2, right: pt.x + w / 2 + 2, top: pt.y - 11, bottom: pt.y + 11 };
+      if (placed.some(p => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top)) {
+        l.closeTooltip();
+      } else {
+        placed.push(box);
+        l.openTooltip();
+      }
+    }
+  }
 
   async function fetchGeoJSON(key) {
     const res = await fetch(RPC_URL, {
@@ -180,8 +414,22 @@
       const data = await fetchGeoJSON(key);
       layers[key].addData(data);
       s.loaded = true;
+      if (key === 'habilitaciones') {
+        try {
+          await loadAvance();
+          // Reaplicar estilo: depende del avance por lotes totales (no del distrito)
+          const habDef = defs.find(d => d.key === 'habilitaciones');
+          layers['habilitaciones'].eachLayer(l => { if (habDef && l.feature) l.setStyle(habDef.style(l.feature)); });
+        } catch (err) {
+          avanceState = 'error';
+          setStatus('Aviso: RPC de avance no disponible (' + err.message +
+            '). Aplicar db/migrations/002_habilitaciones_avance.sql', true);
+          return;
+        }
+      }
       setStatus('Capas cargadas: ' + defs.filter(d => state[d.key].loaded)
         .map(d => d.key + ' (' + layers[d.key].getLayers().length + ')').join(' | '));
+      if (key === 'habilitaciones') updateHabLabels();
     } catch (err) {
       setStatus('Error al cargar ' + key + ': ' + err.message, true);
     } finally {
@@ -194,22 +442,45 @@
     if (b.isValid()) map.fitBounds(b, { padding: [25, 25], maxZoom: 15 });
   }
 
+  // Cuando estan visibles las habilitaciones, priorizar su clic sobre los miles de
+  // poligonos de conexion (evita que una conexion tape el popup de avance).
+  function setCnxInteractive(flag) {
+    for (const key of ['cnx_ap', 'cnx_alc']) {
+      layers[key].eachLayer(l => { l.options.interactive = flag; });
+    }
+  }
   map.on('overlayadd', (e) => {
+    if (e.layer === layers.habilitaciones) setCnxInteractive(false);
     const d = defs.find(x => layers[x.key] === e.layer);
     if (d) ensureLoaded(d.key).then(() => fit(d.key));
   });
+  map.on('overlayremove', (e) => {
+    if (e.layer === layers.habilitaciones) {
+      setCnxInteractive(true);
+      layers.habilitaciones.eachLayer(l => l.closeTooltip());
+    }
+    if (e.layer === layers.frentes) {
+      layers.frentes.eachLayer(l => l.closeTooltip());
+    }
+  });
+  map.on('zoomend moveend', updateHabLabels);
 
+  document.getElementById('habLabelsToggle').addEventListener('change', (e) => {
+    habLabelsEnabled = e.target.checked;
+    updateHabLabels();
+  });
   document.getElementById('zoomLima').addEventListener('click', () => {
     const visibles = defs.filter(d => map.hasLayer(layers[d.key])).map(d => layers[d.key]);
     const grupo = L.featureGroup(visibles.length ? visibles : [layers.cnx_ap, layers.cnx_alc]);
     if (grupo.getBounds().isValid()) map.fitBounds(grupo.getBounds(), { padding: [25, 25], maxZoom: 15 });
   });
 
-  // Capas visibles al iniciar: conexiones de agua y alcantarillado (Lima)
+  // Capas visibles al iniciar: frentes (de base) y conexiones de agua y alcantarillado (Lima)
+  layers.frentes.addTo(map);
   layers.cnx_ap.addTo(map);
   layers.cnx_alc.addTo(map);
-  Promise.all([ensureLoaded('cnx_ap'), ensureLoaded('cnx_alc')]).then(() => {
-    const g = L.featureGroup([layers.cnx_ap, layers.cnx_alc]);
+  Promise.all([ensureLoaded('frentes'), ensureLoaded('cnx_ap'), ensureLoaded('cnx_alc')]).then(() => {
+    const g = L.featureGroup([layers.frentes, layers.cnx_ap, layers.cnx_alc]);
     if (g.getBounds().isValid()) map.fitBounds(g.getBounds(), { padding: [25, 25], maxZoom: 15 });
   });
 </script>

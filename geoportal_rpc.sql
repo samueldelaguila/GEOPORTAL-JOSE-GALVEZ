@@ -20,7 +20,9 @@ declare
 begin
   case p_layer
 
-    -- Agua potable: conexiones domesticas marcadas para rehabilitacion / mejora
+    -- Agua potable: conexiones domesticas REHABILITADAS y PROYECTADAS (segun ap_1)
+    -- Criterio alineado con public.geoportal_usuarios (dashboard):
+    --   AP/ALC se clasifican por ap_1 / alc_12 en REHABILITADO o PROYECTADO.
     when 'cnx_ap' then
       select coalesce(jsonb_agg(
         jsonb_build_object(
@@ -32,6 +34,11 @@ begin
             'lt', g."lt",
             'nombre_ah', g."nombre_ah",
             'distrito', g."distrito",
+            'estado', case
+              when coalesce(g."ap_1",'') ilike '%REHAB%' then 'REHABILITADO'
+              when coalesce(g."ap_1",'') ilike '%PROYECT%' then 'PROYECTADO'
+              else 'OTRO'
+            end,
             'ap_1', g."ap_1",
             'alc_1', g."alc_1",
             'ap_12_13', g."ap_12_13",
@@ -47,15 +54,11 @@ begin
       from public."CnxDomAp" g
       where g."geom" is not null
         and (
-             g."ap_1" ilike 'A REHAB%'
-          or g."alc_1" ilike 'A REHAB%'
-          or g."ap_12_13" ilike 'A REHAB%'
-          or g."alc_12" ilike 'A REHAB%'
-          or g."obs" ilike '%REHAB%'
-          or g."obs" ilike '%MEJOR%'
+             coalesce(g."ap_1",'') ilike '%REHAB%'
+          or coalesce(g."ap_1",'') ilike '%PROYECT%'
         );
 
-    -- Alcantarillado: conexiones domesticas marcadas para rehabilitacion / mejora
+    -- Alcantarillado: conexiones domesticas REHABILITADAS y PROYECTADAS (segun alc_12)
     when 'cnx_alc' then
       select coalesce(jsonb_agg(
         jsonb_build_object(
@@ -67,6 +70,11 @@ begin
             'lt', g."lt",
             'nombre_ah', g."nombre_ah",
             'distrito', g."distrito",
+            'estado', case
+              when coalesce(g."alc_12",'') ilike '%REHAB%' then 'REHABILITADO'
+              when coalesce(g."alc_12",'') ilike '%PROYECT%' then 'PROYECTADO'
+              else 'OTRO'
+            end,
             'alc_12', g."alc_12",
             'obs', g."obs",
             'obs_1', g."obs_1",
@@ -81,11 +89,8 @@ begin
       from public."CnxDomAlc" g
       where g."geom" is not null
         and (
-             g."alc_12" ilike 'A REHAB%'
-          or g."obs" ilike '%REHAB%'
-          or g."obs_1" ilike '%REHAB%'
-          or g."obs" = 'MEJORADO'
-          or g."alc_12" = 'A MEJORAR'
+             coalesce(g."alc_12",'') ilike '%REHAB%'
+          or coalesce(g."alc_12",'') ilike '%PROYECT%'
         );
 
     when 'estructuras' then
@@ -130,6 +135,22 @@ begin
       ), '[]'::jsonb)
       into v_features
       from public."Habilitaciones" g
+      where g."geom" is not null;
+
+    when 'frentes' then
+      select coalesce(jsonb_agg(
+        jsonb_build_object(
+          'type', 'Feature',
+          'geometry', extensions.st_asgeojson(extensions.st_force2d(g."geom"))::jsonb,
+          'properties', jsonb_build_object(
+            'gid', g."gid",
+            'objectid', g."objectid",
+            'nombre', g."nombre"
+          )
+        )
+      ), '[]'::jsonb)
+      into v_features
+      from public."Frentes" g
       where g."geom" is not null;
 
     else
