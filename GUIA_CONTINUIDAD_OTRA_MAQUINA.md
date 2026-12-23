@@ -2,7 +2,7 @@
 
 **Fecha de corte:** 2026-12-22  
 **Carpeta origen (raíz del proyecto):** `E:\GEOPORTALv2\GEOPORTALv2` (está anidada dentro de `E:\GEOPORTALv2`)  
-**Repo GitHub:** `https://github.com/samueldelaguila/geoportal-usuarios-dashboard.git` (rama `main`)  
+**Repo GitHub:** `https://github.com/samueldelaguila/GEOPORTAL-JOSE-GALVEZ.git` (rama `main`)  
 **Supabase:** `https://lshyffpgnepbzaujxhjr.supabase.co`  
 
 > **Regla de oro:** primero validamos en local contigo; recién después de tu confirmación se revisa `git status` / `git diff` y se sube a GitHub. **Nunca** se sube `.env.local` ni secretos.
@@ -96,8 +96,8 @@ Compress-Archive -Path "$tmp\*" -DestinationPath $zip -Force
 ### Opción B — Desde GitHub (cuando los cambios ya estén subidos)
 
 ```bash
-git clone https://github.com/samueldelaguila/geoportal-usuarios-dashboard.git
-cd geoportal-usuarios-dashboard
+git clone https://github.com/samueldelaguila/GEOPORTAL-JOSE-GALVEZ.git
+cd GEOPORTAL-JOSE-GALVEZ
 git pull origin main
 ```
 
