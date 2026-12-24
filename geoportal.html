@@ -178,6 +178,15 @@
       <div class="item"><span class="swatch" style="background:#a1d99b"></span>ALC - proyectada</div>
       <h3>Frentes</h3>
       <div class="item"><span class="swatch" style="background:transparent;border:2px dashed #b30000"></span>Delimitación</div>
+      <h3 style="margin-top:12px">Ortofotos</h3>
+      <div class="item" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <span><span class="swatch" style="background:#ffe082;border-color:#b45309"></span>Reservorio 15 nov.</span>
+        <button type="button" class="mini-btn go" id="zoomRes15">Ir</button>
+      </div>
+      <div class="item" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <span><span class="swatch" style="background:#ffe082;border-color:#b45309"></span>Túnel Linner</span>
+        <button type="button" class="mini-btn go" id="zoomTunel">Ir</button>
+      </div>
       <h3>Validación de lotes</h3>
       <div class="res-box">
         <div class="item"><span class="swatch" style="background:transparent;border:2.5px solid #f59e0b"></span>Lote validado</div>
@@ -243,18 +252,48 @@
   let habLabelsEnabled = true;
   let highlightValEnabled = true;
 
-  const map = L.map('map', { preferCanvas: true }).setView([-12.25, -76.90], 12);
+  const map = L.map('map', { preferCanvas: true, maxZoom: 23 }).setView([-12.25, -76.90], 12);
   const baseMaps = {
     'Google Earth': L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
-      maxZoom: 20,
+      maxNativeZoom: 20,
+      maxZoom: 23,
       attribution: 'Imágenes © Google'
     }),
     'OpenStreetMap': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
+      maxNativeZoom: 19,
+      maxZoom: 23,
       attribution: '&copy; OpenStreetMap'
     })
   };
   baseMaps['Google Earth'].addTo(map);
+
+  // Ortofotos alojadas en Ellipsis Drive (acceso publico de solo lectura; sin tokens privados)
+  const droneRasters = [
+    {
+      key: 'ortofoto_reservorio',
+      label: 'Ortofoto: Reservorio 15 nov.',
+      bounds: [[-12.210215, -76.90032], [-12.208844, -76.89874]],
+      url: 'https://api.ellipsis-drive.com/v3/path/9afa7536-6ef3-48b7-97a9-78e81d344b89/raster/timestamp/44d1567a-711f-430c-bfdd-f32c2be70b44/tile/{z}/{x}/{y}?style=1dd5bbcd-ae0c-4641-ab92-fd5c17e76220'
+    },
+    {
+      key: 'ortofoto_tunel',
+      label: 'Ortofoto: Túnel Linner',
+      bounds: [[-12.229165, -76.88901], [-12.227614, -76.88696]],
+      url: 'https://api.ellipsis-drive.com/v3/path/f45d6a3e-0e9e-4856-bec0-8260548c5d12/raster/timestamp/356128f1-0d73-4b78-8a9f-2f1defe7ed73/tile/{z}/{x}/{y}?style=721abd18-5e8e-4f47-a37d-a9dd1ab44adf'
+    }
+  ];
+  const rasterLayers = {};
+  for (const r of droneRasters) {
+    rasterLayers[r.key] = L.tileLayer(r.url, {
+      minZoom: 13,
+      maxNativeZoom: 23,
+      maxZoom: 23,
+      bounds: r.bounds,
+      zIndex: 250,
+      tms: false,
+      attribution: 'Ellipsis Drive'
+    });
+  }
   map.on('baselayerchange', (e) => {
     document.getElementById('baseActual').textContent = 'Base: ' + e.name;
   });
@@ -894,6 +933,9 @@
     overlays[d.label] = layers[d.key];
     state[d.key] = { loaded: false, loading: false };
   });
+  for (const r of droneRasters) {
+    overlays[r.label] = rasterLayers[r.key];
+  }
   L.control.layers(baseMaps, overlays, { collapsed: false }).addTo(map);
 
   // Mascara de etiquetas de habilitacion: solo desde HAB_LABEL_MIN_ZOOM y
@@ -979,6 +1021,8 @@
   }
   map.on('overlayadd', (e) => {
     if (e.layer === layers.habilitaciones) setCnxInteractive(false);
+    const r = droneRasters.find(x => rasterLayers[x.key] === e.layer);
+    if (r) { map.fitBounds(r.bounds, { padding: [25, 25], maxZoom: 19 }); return; }
     const d = defs.find(x => layers[x.key] === e.layer);
     if (d) ensureLoaded(d.key).then(() => fit(d.key));
   });
@@ -1006,6 +1050,14 @@
     const grupo = L.featureGroup(visibles.length ? visibles : [layers.cnx_ap, layers.cnx_alc]);
     if (grupo.getBounds().isValid()) map.fitBounds(grupo.getBounds(), { padding: [25, 25], maxZoom: 15 });
   });
+  function zoomToDrone(key) {
+    const r = droneRasters.find(x => x.key === key);
+    if (!r) return;
+    if (!map.hasLayer(rasterLayers[key])) map.addLayer(rasterLayers[key]);
+    map.fitBounds(r.bounds, { padding: [20, 20], maxZoom: 20 });
+  }
+  document.getElementById('zoomRes15').addEventListener('click', () => zoomToDrone('ortofoto_reservorio'));
+  document.getElementById('zoomTunel').addEventListener('click', () => zoomToDrone('ortofoto_tunel'));
 
   // Modal de resultados de validacion
   const modalEl = document.getElementById('modalResultados');
@@ -1152,7 +1204,8 @@
     busqTimer = setTimeout(loadResultadosModal, 250);
   });
 
-  // Capas visibles al iniciar: frentes (de base) y conexiones de agua y alcantarillado (Lima)
+  // Capas visibles al iniciar: frentes, ortofotos de drone y conexiones AP/ALC
+  for (const r of droneRasters) rasterLayers[r.key].addTo(map);
   layers.frentes.addTo(map);
   layers.cnx_ap.addTo(map);
   layers.cnx_alc.addTo(map);
